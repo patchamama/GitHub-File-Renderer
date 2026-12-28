@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub Browser App Generator</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="wizard.css">
+</head>
+<body class="wizard">
+<header id="top"><strong id="name"></strong><a id="viewer" href="index.html" target="_blank"></a><select id="lang"><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select></header>
+<ol id="steps"></ol>
+<main id="step" tabindex="-1"></main>
+<footer><p id="problem" role="alert"></p><button id="back" type="button"></button><button id="next" type="button"></button></footer>
+<script src="i18n.js"></script>
+<script src="source.js"></script>
+<script src="wizard.js"></script>
+</body>
+</html>

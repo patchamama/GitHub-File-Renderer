@@ -1,0 +1,11 @@
+# Push this folder to a PRIVATE repository: GitHub builds the app for the simulator and proves that it compiles.
+on: [push, workflow_dispatch]
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen
+      - run: xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator -derivedDataPath out CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/upload-artifact@v4
+        with: { name: simulator-app, path: out/Build/Products/Debug-iphonesimulator/App.app }

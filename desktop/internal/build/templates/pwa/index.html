@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14171c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>[[.Title]]</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center; background: #14171c; color: #e4e8ed; font: 18px/1.5 system-ui, sans-serif; }
+  img { width: 112px; border-radius: 24px; } h1 { margin: 0; font-size: 28px; line-height: 1.2; } p { margin: 0; color: #aeb8c4; } progress { width: min(320px, 80vw); }
+  button { font: 600 19px system-ui, sans-serif; min-height: 50px; padding: 0 34px; border: 0; border-radius: 12px; background: #6cb2ff; color: #0d1b2a; cursor: pointer; }
+</style>
+</head>
+<body>
+<img src="icon-192.png" alt=""><h1>[[.Title]]</h1><p id="note" role="status"></p><progress id="bar" max="1" hidden></progress><button id="go" type="button" hidden></button>
+<script>
+  const OPEN = [[.Open]], EXPIRES = [[.Expires]], OFFLINE = [[.Offline]], T = {
+    en: { load: 'Saving the app on this device…', ready: 'It also works without a network now.', go: 'Open', gone: 'This app has expired.', half: 'It could not be saved for use without a network.' },
+    es: { load: 'Guardando la aplicación en este dispositivo…', ready: 'Ahora también funciona sin conexión.', go: 'Abrir', gone: 'Esta aplicación ha caducado.', half: 'No se pudo guardar para usarla sin conexión.' },
+    de: { load: 'Die App wird auf diesem Gerät gespeichert …', ready: 'Sie läuft jetzt auch ohne Netz.', go: 'Öffnen', gone: 'Diese App ist abgelaufen.', half: 'Speichern für die Nutzung ohne Netz ist fehlgeschlagen.' } };
+  const lang = T[ [[.Lang]] ] ? [[.Lang]] : T[navigator.language.slice(0, 2)] ? navigator.language.slice(0, 2) : 'en', t = T[lang], note = document.getElementById('note'), bar = document.getElementById('bar'), go = document.getElementById('go');
+  document.documentElement.lang = lang; go.textContent = t.go;
+  const start = () => location.assign(OPEN), offer = (text) => { note.textContent = text; bar.hidden = true; go.hidden = false; go.focus(); };
+  go.addEventListener('click', start);
+  if (EXPIRES && new Date() > new Date(EXPIRES + 'T23:59:59')) {
+    note.textContent = t.gone;
+    if (window.caches) caches.keys().then((k) => k.forEach((n) => caches.delete(n)));
+  } else if (!OFFLINE) start();
+  else if (!navigator.serviceWorker) offer(t.half);
+  else {
+    note.textContent = t.load; bar.hidden = false;
+    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data.all) { bar.max = e.data.all; bar.value = e.data.now; } if (e.data.ready) offer(t.ready); });
+    navigator.serviceWorker.register('sw.js').then((r) => {
+      if (r.active && !r.installing && !r.waiting) return start();   // saved on an earlier visit
+      const w = r.installing || r.waiting; w.addEventListener('statechange', () => { if (w.state === 'activated') offer(t.ready); if (w.state === 'redundant') offer(t.half); });
+    }, () => offer(t.half));
+  }
+</script>
+</body>
+</html>

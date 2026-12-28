@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>GitHub Browser</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top">
+  <button id="menu" type="button" aria-controls="side" aria-expanded="true"></button>
+  <form id="open" role="search"><input id="address" type="text" inputmode="url" autocomplete="off" spellcheck="false"><button type="submit"></button></form>
+  <button id="settings" type="button"></button>
+</header>
+<nav id="crumbs"></nav>
+<div id="body">
+  <aside id="side"><input id="filter" type="search" autocomplete="off"><div id="tree" role="tree"></div></aside>
+  <main id="view" tabindex="-1"></main>
+</div>
+<dialog id="prefs"><form method="dialog">
+  <h2></h2>
+  <label><span></span><select id="lang"><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select></label>
+  <label><span></span><select id="theme"><option value="auto"></option><option value="light"></option><option value="dark"></option></select></label>
+  <label id="tokenRow"><span></span><input id="token" type="password" autocomplete="off" spellcheck="false"></label>
+  <label id="rememberRow" class="check"><input id="remember" type="checkbox"><span></span></label>
+  <p id="tokenHelp"></p>
+  <button type="submit"></button>
+</form></dialog>
+<script src="vendor/marked.js"></script>
+<script src="vendor/purify.js"></script>
+<script src="vendor/highlight.js"></script>
+<script src="i18n.js"></script>
+<script src="source.js"></script>
+<script src="page.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

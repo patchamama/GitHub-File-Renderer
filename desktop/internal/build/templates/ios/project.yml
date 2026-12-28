@@ -1,0 +1,9 @@
+name: App
+options: { bundleIdPrefix: app.generated, deploymentTarget: { iOS: "16.0" } }
+targets:
+  App:
+    type: application
+    platform: iOS
+    sources: [{ path: App, excludes: [www] }, { path: App/www, type: folder }]
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: [[.Bundle]], ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, TARGETED_DEVICE_FAMILY: "1,2" }
+    info: { path: App/Info.plist, properties: { CFBundleDisplayName: "[[.Title]]", UILaunchScreen: {} } }
