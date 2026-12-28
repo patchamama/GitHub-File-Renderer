@@ -148,6 +148,9 @@ func (s *Server) Show(ctx context.Context, t connect.To) error {
 		m.Title = t.Repo[strings.Index(t.Repo, "/")+1:]
 		if t.Path != "" { // a part of a repository is called by its own name
 			m.Title = strings.TrimSuffix(path.Base(t.Path), path.Ext(t.Path))
+			if up := path.Dir(strings.Trim(t.Path, "/")); (m.Title == "README" || m.Title == "index") && up != "." {
+				m.Title = path.Base(up)
+			}
 			if m.Title == "README" || m.Title == "index" || m.Title == "docs" {
 				m.Title = t.Repo[strings.Index(t.Repo, "/")+1:] + " · " + strings.TrimPrefix(t.Path, "/")
 			}

@@ -60,7 +60,7 @@
   }
   /** Without a title of its own an app is called like its repository, and a part of one by its own name */
   function called(c) {
-    var repo = c.repo.split('/')[1], p = c.path.replace(/^\/|\/$/g, ''), last = p.replace(/^.*\//, '').replace(/\.[^.]*$/, '');
+    var repo = c.repo.split('/')[1], p = c.path.replace(/^\/|\/$/g, ''), last = p.replace(/\/(README|index)\.[^/]*$/i, '').replace(/^.*\//, '').replace(/\.[^.]*$/, '');
     return (!p ? repo : /^(README|index|docs)$/.test(last) ? repo + ' · ' + p : last).replace(/-/g, ' ');
   }
   function open(what) {
