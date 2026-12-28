@@ -127,7 +127,7 @@
         if (had) return had.blob();
         return coming[name] = coming[name] || remote(c, c.packs.replace(/[^/]*$/, '') + name + '.gz').then(plain).then(function (b) {
           if (b.size !== p[2]) throw wrong(0, 'a pack arrived damaged');
-          return cache.put(key(name), new Response(b)).catch(function () { /* no room */ }).then(function () { return b; });
+          return cache.put(key(name), new Response(b)).catch(function (e) { b.lost = e; /* no room: it is shown all the same */ }).then(function () { return b; });
         }).finally(function () { delete coming[name]; });
       });
     });
@@ -179,7 +179,7 @@
         return groups().then(function (g) {
           var todo = [], all = 0, done = 0; g.groups.forEach(function (e, i) { if (e.want) x.groups[i].pieces.forEach(function (n) { if (todo.indexOf(n) < 0) { todo.push(n); all += x.pieces[n][1]; } }); });
           return caches.open(PACKS).then(function (cache) {
-            return each(todo, 3, function (n) { return cache.match(key(x.pieces[n][0])).then(function (h) { return h ? null : piece(c, x, n); }).then(function () { done += x.pieces[n][1]; if (tick) tick(done, all); }); }, stop);
+            return each(todo, 3, function (n) { return cache.match(key(x.pieces[n][0])).then(function (h) { return h ? null : piece(c, x, n).then(function (b) { if (b.lost) throw b.lost; }); }).then(function () { done += x.pieces[n][1]; if (tick) tick(done, all); }); }, stop);
           });
         });
       });

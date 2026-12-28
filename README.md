@@ -82,7 +82,7 @@ Optional, in the folder that is opened:
 |---|---|
 | `entry` | The page to open. Without it: `index.html`, then `README.md` |
 | `files` | The page may keep files on the computer with `PUT` and `GET /__app/files/<name>` (only in the program for computers) |
-| `packs` | For large apps: thousands of files in a few compressed ones, in groups the person can choose to keep |
+| `packs` | For large apps: thousands of files in a few compressed ones, in groups the person can choose to keep. Put the pages in them too: only what is in a pack is kept without being visited |
 | `backend` | A Python program in a folder of the repository, and the addresses it answers. Only on computers with Python 3, and only after the person allows it |
 
 The backend gets its own Python environment. It listens on `HOST` and `PORT`, keeps its data in `APP_DATA`, and requests from the page arrive with the header `X-App-Key`, equal to `APP_KEY`.
