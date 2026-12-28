@@ -31,7 +31,7 @@
   put({ homeTitle: t.home, add: t.add, scan: t.scan, picture: t.picture, scanStop: t.stop, moreLabel: t.more, addressLabel: t.address, addressHelp: t.addressHelp, tokenLabel: t.token, tokenHelp: t.tokenHelp, deployLabel: t.deploy, deployHelp: t.deployHelp, hostLabel: t.host, examplesLabel: t.examples, go: t.go, back: t.back, allowTitle: t.allow, allowText: t.allowText, allowGo: t.allowGo, allowNo: t.allowNo, waitTitle: t.wait, waitText: t.waitText, setOpen: t.open, shareLabel: t.share, shareText: t.shareText, share: t.shareGo, forgetLabel: t.forget, forgetText: t.forgetText, forget: t.forgetGo, offLabel: t.off, offText: t.offText, offGo: t.offGo, early: t.early, install: t.install, all: t.all });
   $('hostRow').hidden = !host.host;
   function why(e) { return t.bad[e.code] || e.message || t.bad[0]; }
-  function fail(e) { form(); $('fail').textContent = why(e); $('go').disabled = false; }
+  function fail(e) { form(); $('fail').textContent = why(e); $('fail').scrollIntoView({ block: 'nearest' }); $('go').disabled = false; }
 
   /* ---------- the cards ---------- */
   function cards() {
