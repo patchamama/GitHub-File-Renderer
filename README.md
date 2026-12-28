@@ -29,6 +29,77 @@ GitHub's built-in viewer only shows raw source or a bare-bones preview — it wa
 
 ---
 
+## Apps: a repository as a program of its own
+
+The same idea without the address bar. **Apps** opens a repository, public or private, and shows it as an app: its name, its picture, no sign of GitHub. It works without a network after the first time.
+
+| System | How |
+|---|---|
+| Any browser, iPhone, iPad | [patchamama.github.io/GitHub-File-Renderer/app/](https://patchamama.github.io/GitHub-File-Renderer/app/), then *Install* or *Add to Home Screen* |
+| Windows, macOS, Linux, Android | [Releases](https://github.com/patchamama/GitHub-File-Renderer/releases/latest) |
+
+1. The first time it asks for a **QR code**: with the camera, from a picture, or typed. The code holds the address and the key.
+2. The app opens, and what it needs is kept on the device.
+3. *Add an app* puts another one beside it. Each has a card, its own settings, and in the computer its own backend.
+
+To give an app to somebody: its settings (⚙) → *Give it to somebody else* shows its QR.
+
+### Try it
+
+| Example | Address |
+|---|---|
+| A website with menu, pictures and scripts | `https://github.com/patchamama/GitHub-File-Renderer/tree/main/examples/web` |
+| A guide in Markdown with pictures and links | `https://github.com/patchamama/GitHub-File-Renderer/blob/main/examples/markdown/README.md` |
+
+With **Open what it has published**, `owner/name` is enough: the app finds the branch and folder of GitHub Pages, or `gh-pages`, `docs`, `dist` and `public`. Private repositories work too. A site that exists only as the result of a workflow, not as files in a branch, cannot be opened.
+
+### The key
+
+Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) for that one repository with *Contents: Read-only* (and *Pages: Read-only* if you like), and an expiry date.
+
+- The QR **contains the key**. Whoever has it can read the repository until you revoke the token.
+- The key stays on the device and is sent only to `api.github.com`.
+- In the browser and on phones all the apps share one site, so the code of one could read what another keeps, its key included. Add only apps you trust there. In the program for computers each app has an address of its own.
+
+### `app.json`
+
+Optional, in the folder that is opened:
+
+```json
+{
+  "title": "Three views",
+  "short": "Views",
+  "entry": "index.html",
+  "icon": "icon.svg",
+  "color": "#23456e",
+  "files": true,
+  "packs": "packs/index.json.gz",
+  "backend": { "folder": "server", "run": "main.py", "requirements": "requirements.txt", "paths": ["/api/"] }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `entry` | The page to open. Without it: `index.html`, then `README.md` |
+| `files` | The page may keep files on the computer with `PUT` and `GET /__app/files/<name>` (only in the program for computers) |
+| `packs` | For large apps: thousands of files in a few compressed ones, in groups the person can choose to keep |
+| `backend` | A Python program in a folder of the repository, and the addresses it answers. Only on computers with Python 3, and only after the person allows it |
+
+The backend gets its own Python environment. It listens on `HOST` and `PORT`, keeps its data in `APP_DATA`, and requests from the page arrive with the header `X-App-Key`, equal to `APP_KEY`.
+
+A page may link to `__app/settings` (relative to its root) to offer the settings.
+
+### Programs for a single repository
+
+`app-maker` makes programs with your name and picture that open one repository only. The files can go inside, or be read from GitHub with a key inside or typed by each person.
+
+### Phones
+
+- **Android:** the APK is installed by hand. To keep one signature between versions, add the secrets `ANDROID_KEYSTORE` (base64), `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` to the repository. Without them each release has to be installed anew.
+- **iPhone:** Apple installs only signed apps. Use the web app, or sign `apps-ios-unsigned.ipa` with your own account. An app added to the Home Screen has a memory of its own: scan the code again inside it.
+
+---
+
 ## How it works
 
 ```mermaid
@@ -142,6 +213,16 @@ npm run build
 npm run preview
 ```
 
+```bash
+# Apps
+node scripts/sync-app.mjs                  # after a change in desktop/web/connect.*: the web app uses the same page
+python tests/app.test.py                   # web app, with and without a network (Playwright)
+(cd desktop && go test ./...)              # program for computers
+bash desktop/scripts/release.sh 2.0.0      # its files, in desktop/release/
+```
+
+A tag `vX.Y.Z` makes the release for every system (`.github/workflows/release.yml`).
+
 ---
 
 ## Deployment
@@ -163,7 +244,7 @@ Alternatively, the included `.github/workflows/deploy.yml` supports deploying vi
 
 | Limitation           | Details                                                                                      |
 | -------------------- | -------------------------------------------------------------------------------------------- |
-| Private repositories | Not supported — only public repos are accessible via `raw.githubusercontent.com`             |
+| Private repositories | Not in this page, which reads `raw.githubusercontent.com`; use [Apps](#apps-a-repository-as-a-program-of-its-own) |
 | Binary files         | Images in HTML load fine via absolute URL; binary files opened directly render as plain text |
 | Large files          | Content is fetched entirely client-side; very large HTML files may be slow                   |
 | CSS `@import`        | Inlined CSS files do not yet recursively resolve their own `@import` statements              |
