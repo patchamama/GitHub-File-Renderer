@@ -89,6 +89,10 @@ The backend gets its own Python environment. It listens on `HOST` and `PORT`, ke
 
 A page may link to `__app/settings` (relative to its root) to offer the settings.
 
+### Portable
+
+The programs for computers need no installation: unpack and open (on macOS, first move the app and its folder out of Downloads together with the Finder). All they save stays in the folder `Apps-data` beside them, so the whole folder can travel on a USB stick, with its apps ready for use without a network. **It holds the keys too**: take care of the stick. Without that folder they save in the account of the computer. They show their window with Edge, Chrome or another browser of the system.
+
 ### Programs for a single repository
 
 `app-maker` makes programs with your name and picture that open one repository only. The files can go inside, or be read from GitHub with a key inside or typed by each person.

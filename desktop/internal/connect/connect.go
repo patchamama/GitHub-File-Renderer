@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github-file-renderer/internal/place"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -95,7 +96,7 @@ func (t To) ID() string {
 
 // Folder is private to the person; unlike the cache nobody empties it.
 func Folder(id string) string {
-	base, err := os.UserConfigDir()
+	base, err := place.Config()
 	if err != nil {
 		base = os.TempDir()
 	}

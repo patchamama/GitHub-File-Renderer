@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github-file-renderer/internal/place"
 	"hash/fnv"
 	"io"
 	"io/fs"
@@ -66,7 +67,7 @@ func Kind(name string, b []byte) string {
 
 // Folder keeps what an app needs between two visits.
 func Folder(id string) string {
-	base, err := os.UserCacheDir()
+	base, err := place.Cache()
 	if err != nil {
 		base = os.TempDir()
 	}
