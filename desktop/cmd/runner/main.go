@@ -61,7 +61,7 @@ func main() {
 		}
 		return
 	}
-	own, failed := window.Open(at, filepath.Join(server.Folder(app.ID), "window"))
+	own, failed := window.Open(at, filepath.Join(server.Folder(app.ID), "window"), "")
 	if failed != nil {
 		log.Println(failed)
 	}
@@ -82,5 +82,5 @@ func tell(title, text string) {
 	}
 	fmt.Fprintf(f, `<!doctype html><meta charset="utf-8"><title>%s</title><body style="font:20px system-ui;margin:15vh auto;max-width:36em;padding:0 1em"><h1>%[1]s</h1><p>%s</p>`, html.EscapeString(title), html.EscapeString(text))
 	f.Close()
-	window.Browser(f.Name())
+	window.Show(f.Name())
 }

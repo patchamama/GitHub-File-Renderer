@@ -68,7 +68,7 @@ func main() {
 	}
 	fmt.Println("Open", at)
 	if !*quiet {
-		own, failed := window.Open(at, filepath.Join(server.Folder(app.ID), "window"))
+		own, failed := window.Open(at, filepath.Join(server.Folder(app.ID), "window"), "")
 		if failed != nil {
 			fmt.Fprintln(os.Stderr, failed)
 		}
