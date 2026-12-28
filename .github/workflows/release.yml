@@ -1,0 +1,97 @@
+# A tag vX.Y.Z makes the programs of every system and puts them in a release. By hand it only makes them (they stay as artifacts of the run).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.0.0' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: desktop/go.mod, cache: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: go vet ./... && go test ./...
+        working-directory: desktop
+      - run: pip install playwright && playwright install --with-deps chromium && python -W ignore tests/app.test.py
+
+  computers:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: desktop/go.mod, cache: false }
+      - run: bash desktop/scripts/release.sh "${VERSION#v}"
+      - uses: actions/upload-artifact@v4
+        with: { name: computers, path: desktop/release/* }
+
+  web:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd public/app && zip -r "$GITHUB_WORKSPACE/apps-web.zip" .
+      - uses: actions/upload-artifact@v4
+        with: { name: web, path: apps-web.zip }
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      KEY: ${{ secrets.ANDROID_KEYSTORE }}   # base64 of a keystore; without it the package is signed with a key made for this run
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.10.2' }
+      - run: |
+          if [ -n "$KEY" ]; then echo "$KEY" | base64 -d > "$RUNNER_TEMP/key.jks"; export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/key.jks"; fi
+          export VERSION_NAME="${VERSION#v}" VERSION_CODE="$GITHUB_RUN_NUMBER"
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/apps-android.apk"
+        working-directory: mobile/android
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: apps-android.apk }
+
+  ios:
+    needs: test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: |   # Apple lets nobody install it unsigned: it is signed with an account of one's own (README)
+          xcodegen
+          xcodebuild -project Apps.xcodeproj -scheme Apps -configuration Release -sdk iphoneos -derivedDataPath build MARKETING_VERSION="${VERSION#v}" CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Apps.app Payload/
+          zip -qry "$GITHUB_WORKSPACE/apps-ios-unsigned.ipa" Payload
+        working-directory: mobile/ios
+      - uses: actions/upload-artifact@v4
+        with: { name: ios, path: apps-ios-unsigned.ipa }
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [computers, web, android, ios]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - run: |
+          (cd files && sha256sum * > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" files/* --title "$GITHUB_REF_NAME" --notes-file .github/RELEASE.md
+        env: { GH_TOKEN: '${{ github.token }}' }
