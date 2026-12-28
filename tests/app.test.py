@@ -1,0 +1,218 @@
+"""The web app from beginning to end with a pretend GitHub: the key is asked for once, what is needed is kept, and without a network
+it goes on working. Needs Playwright with its Chromium:   python tests/app.test.py"""
+import base64
+import gzip
+import http.server
+import json
+import os
+import re
+import sys
+import threading
+import unittest
+from pathlib import Path
+
+for name in ("DISPLAY", "WAYLAND_DISPLAY"):
+    os.environ.pop(name, None)
+from playwright.sync_api import sync_playwright  # noqa: E402
+
+APP = Path(__file__).resolve().parents[1] / "public/app"
+PACK = b"window.said = 'from a pack';" + b"0123456789"
+INDEX = {"groups": [{"id": "base", "title": {"en": "Base"}, "for": ["*"], "size": 40, "pieces": [0]}, {"id": "extra", "title": {"en": "Extra"}, "for": None, "size": 40, "pieces": [1]}],
+         "pieces": [["aaaaaaaaaaaa", 40, len(PACK)], ["bbbbbbbbbbbb", 40, 3]], "files": {"data": {"a.js": [0, 0, 28], "sound.bin": [0, 28, 10]}, "more": {"x.txt": [1, 0, 3]}}}
+FILES = {
+    "app.json": json.dumps({"title": "Chess", "entry": "index.html", "icon": "icon.svg", "packs": "packs/index.json.gz"}).encode(),
+    "index.html": b"<!doctype html><title>Game</title><script src='data/a.js'></script><h1>Board</h1><a href='__app/settings'>settings</a>",
+    "docs/read.md": b"# A page\n\n![p](pic.svg)", "docs/pic.svg": b"<svg xmlns='http://www.w3.org/2000/svg'/>", "site/index.html": b"<h1>Published</h1>",
+    "icon.svg": b"<svg xmlns='http://www.w3.org/2000/svg'/>", "packs/index.json.gz": gzip.compress(json.dumps(INDEX).encode()),
+    "packs/aaaaaaaaaaaa.gz": gzip.compress(PACK), "packs/bbbbbbbbbbbb.gz": gzip.compress(b"xyz"),
+}
+asked, commit = [], ["1"]
+
+
+class Hub(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def answer(self, code, body=b"", **head):
+        self.send_response(code)
+        for k, v in {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, If-None-Match, Accept", "Access-Control-Expose-Headers": "ETag", "Content-Length": str(len(body)), **head}.items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        self.answer(204)
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        asked.append(path)
+        if self.headers.get("Authorization") != "Bearer good":
+            return self.answer(404)
+        if path == "/repos/me/play":
+            return self.answer(200, b'{"default_branch":"main"}')
+        if path == "/repos/me/play/pages":
+            return self.answer(200, b'{"build_type":"legacy","source":{"branch":"main","path":"/site"}}')
+        if path.startswith("/repos/me/play/commits/"):
+            return self.answer(200, commit[0].encode())
+        body = FILES.get(path.removeprefix("/repos/me/play/contents/"))
+        return self.answer(404) if body is None else self.answer(200, body, ETag='"%d"' % hash(body))
+
+
+class Site(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        name = self.path.split("?")[0].lstrip("/") or "index.html"
+        f = APP / name
+        if not f.is_file():
+            return self.send_error(404)
+        body = f.read_bytes()
+        if name == "core.js":
+            body = body.replace(b"https://api.github.com", b"http://127.0.0.1:%d" % hub.server_port).replace(b"FRESH = 120000", b"FRESH = 0")
+        self.send_response(200)
+        self.send_header("Content-Type", {".js": "text/javascript", ".html": "text/html"}.get(f.suffix, "application/octet-stream"))
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def serve(handler):
+    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    return s
+
+
+hub, site = serve(Hub), serve(Site)
+HOME = "http://127.0.0.1:%d/" % site.server_port
+
+
+class App(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+
+    def setUp(self):
+        self.context = self.browser.new_context(locale="en-US")
+        self.page = self.context.new_page()
+        self.errors = []
+        self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.page.goto(HOME)
+
+    def tearDown(self):
+        self.context.close()
+
+    def connect(self, address="me/play", token="good"):
+        self.page.click("#more summary")
+        self.page.fill("#address", address)
+        self.page.fill("#token", token)
+        self.page.click("#go")
+
+    def test_once_with_a_network_and_then_without(self):
+        self.connect(token="bad")
+        self.page.wait_for_function("document.getElementById('fail').textContent")
+        self.page.fill("#token", "good")
+        self.page.click("#go")
+        self.page.wait_for_url("**/app/*/index.html")
+        self.assertEqual("Board", self.page.inner_text("h1"))
+        self.assertEqual("from a pack", self.page.evaluate("window.said"))
+        # everything stops: GitHub and also the place the web app came from
+        at = self.page.url
+        self.context.set_offline(True)
+        del asked[:]
+        self.page.goto(HOME)
+        self.page.click(".card")
+        self.page.wait_for_url("**/app/*/index.html")
+        self.assertEqual(["Board", "from a pack"], [self.page.inner_text("h1"), self.page.evaluate("window.said")])
+        self.assertEqual("234", self.page.evaluate("fetch('data/sound.bin', { headers: { Range: 'bytes=2-4' } }).then((r) => r.text())"))
+        self.assertEqual(503, self.page.evaluate("fetch('more/x.txt').then((r) => r.status)"))   # this group was not kept
+        self.assertEqual([], asked)
+        self.context.set_offline(False)
+        # another group, from the settings
+        self.page.click("a")
+        self.page.click("#offLabel")
+        self.page.wait_for_selector("#groups input[value=extra]")
+        self.page.check("#groups input[value=extra]")
+        self.page.click("#offGo")
+        self.page.wait_for_function("document.querySelectorAll('#groups small').length === 2 && [...document.querySelectorAll('#groups small')].every((x) => x.textContent.includes('✓'))")
+        self.context.set_offline(True)
+        self.page.goto(at)
+        self.assertEqual("xyz", self.page.evaluate("fetch('more/x.txt').then((r) => r.text())"))
+        self.context.set_offline(False)
+        # a new version arrives
+        old, FILES["index.html"], commit[0] = FILES["index.html"], b"<h1>New</h1>", "2"
+        try:
+            self.page.goto(at)
+            self.assertEqual("New", self.page.inner_text("h1"))
+        finally:
+            FILES["index.html"], commit[0] = old, "1"
+        self.assertEqual([], self.errors)
+
+    def test_a_qr_opens_it_and_the_installed_app_has_its_name(self):
+        code = "app1." + base64.urlsafe_b64encode(json.dumps({"repo": "me/play", "ref": "main", "path": "", "token": "good"}).encode()).decode().rstrip("=")
+        self.page.wait_for_selector("#code")
+        shot = self.page.evaluate("""(code) => { const q = qrcode(0, 'M'); q.addData('https://example.org/app/#' + code); q.make(); const c = document.createElement('canvas'), n = q.getModuleCount(), k = 6; c.width = c.height = (n + 8) * k; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.width); g.fillStyle = '#000';
+          for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + 4) * k, (y + 4) * k, k, k); return c.toDataURL().split(',')[1]; }""", code)
+        self.page.set_input_files("#file", {"name": "qr.png", "mimeType": "image/png", "buffer": base64.b64decode(shot)})
+        self.page.wait_for_url("**/app/*/index.html")
+        ident = self.page.url.split("/app/")[1].split("/")[0]
+        m = self.page.evaluate("(i) => fetch('../../manifest.webmanifest?app=' + i).then((r) => r.json())", ident)
+        self.assertEqual(["Chess", True, True], [m["name"], m["icons"][0]["src"].endswith("/icon.svg"), m["start_url"].endswith("?app=" + ident)])
+        self.page.goto(HOME + "?app=" + ident + "&settings")
+        self.page.click("#shareLabel")
+        self.page.click("#share")
+        self.page.wait_for_selector("#qr svg")
+        self.assertEqual("good", json.loads(base64.urlsafe_b64decode(self.page.input_value("#word")[5:] + "=="))["token"])
+        self.page.click("#forgetLabel")
+        self.page.click("#forget")
+        self.page.wait_for_selector("#ask:not([hidden])")
+        self.assertEqual([], self.page.evaluate("Core.apps()"))
+
+    def test_a_link_with_a_code_waits_for_the_person(self):
+        code = "app1." + base64.urlsafe_b64encode(json.dumps({"repo": "me/play", "ref": "main", "path": "", "token": "good"}).encode()).decode().rstrip("=")
+        self.page.wait_for_selector("#ask:not([hidden])")
+        del asked[:]
+        self.page.goto(HOME + "#" + code)
+        self.page.wait_for_function("document.getElementById('code').value")
+        self.assertEqual([[], HOME], [asked, self.page.url])
+        self.page.click("#go")
+        self.page.wait_for_url("**/app/*/index.html")
+
+    def test_several_apps_live_side_by_side(self):
+        self.connect()
+        self.page.wait_for_url("**/app/*/index.html")
+        self.page.goto(HOME)
+        self.page.click("#add")
+        self.connect("https://github.com/me/play/blob/main/docs/read.md")
+        self.page.wait_for_url(re.compile(r"/view\.html\?"))
+        self.page.wait_for_selector("h1")
+        self.assertEqual("A page", self.page.inner_text("h1"))
+        self.assertIn("/docs/pic.svg", self.page.get_attribute("img", "src"))
+        self.page.goto(HOME)
+        self.page.wait_for_selector(".card >> nth=1")
+        self.assertEqual(["Chess", "read"], [c.inner_text().strip().splitlines()[-1] for c in self.page.query_selector_all(".card")])
+        self.assertEqual([], self.errors)
+
+    def test_what_a_private_repository_has_published(self):
+        self.page.click("#more summary")
+        self.page.check("#deploy")
+        self.page.fill("#address", "me/play")
+        self.page.fill("#token", "good")
+        self.page.click("#go")
+        self.page.wait_for_url("**/app/*/site/index.html")
+        self.assertEqual("Published", self.page.inner_text("h1"))
+
+    def test_addresses(self):
+        self.assertEqual(["me/play", "app", "a b/c"], self.page.evaluate("(() => { const c = Core.address('https://github.com/me/play/tree/app/a%20b/c'); return [c.repo, c.ref, c.path]; })()"))
+        for bad in ("me", "https://example.com/a/b", "me/..", "me/play/tree/app/../../x"):
+            self.assertEqual(400, self.page.evaluate("(a) => { try { Core.address(a); return 0; } catch (e) { return e.code; } }", bad), bad)
+
+
+if __name__ == "__main__":
+    sys.exit(unittest.main())
