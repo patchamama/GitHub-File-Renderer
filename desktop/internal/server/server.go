@@ -275,6 +275,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.file(w, r, s.App.Repo, s.App.Ref, path.Join(s.now.dir, s.now.manifest.Icon), false)
 	case strings.HasPrefix(p, "/__app/web/"):
 		http.StripPrefix("/__app/web/", http.FileServerFS(s.Web)).ServeHTTP(w, r)
+	case p == "/__app/api/look" && s.Hub != nil: // an app has another address, so its pages do not see what the cards remember
+		reply(w, s.Hub.Settings(), nil)
 	case p == "/__app/api/app":
 		a := s.App
 		public := map[string]any{"title": a.Title, "entry": a.Entry, "browse": a.Browse, "lang": a.Lang, "expires": a.Expires, "generator": s.Extra != nil}

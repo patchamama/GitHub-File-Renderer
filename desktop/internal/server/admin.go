@@ -139,7 +139,10 @@ type Prefs struct {
 	Accent  string `json:"accent"`
 	Radius  int    `json:"radius"`
 	Font    string `json:"font"`
-	Hide    bool   `json:"hide"` // the examples
+	Hide    bool   `json:"hide"`    // the examples
+	NoCheck bool   `json:"nocheck"` // does not look for updates by itself
+	Source  bool   `json:"source"`  // a tab with the text of a Markdown page
+	Auto    bool   `json:"auto"`    // installs them without asking
 }
 
 // Settings reads them.

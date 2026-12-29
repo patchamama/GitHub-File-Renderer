@@ -79,7 +79,7 @@ class Site(http.server.SimpleHTTPRequestHandler):
         if name == "core.js":
             body = body.replace(b"https://api.github.com", b"http://127.0.0.1:%d" % hub.server_port).replace(b"https://raw.githubusercontent.com", b"http://127.0.0.1:%d/raw" % hub.server_port).replace(b"FRESH = 120000", b"FRESH = 0")
         if version[0] and name in ("sw.js", "version.json"):
-            body = re.sub(rb"(shell-|version\": *\")[\d.]+", lambda m: m[1] + version[0].encode(), body)
+            body = re.sub(rb"(VERSION = '|version\": *\")[\d.]+", lambda m: m[1] + version[0].encode(), body)
         if version[0] and name == "words.js":
             body = body.replace(b"Your apps", b"Renewed apps")
         self.send_response(200)
@@ -326,6 +326,31 @@ class App(unittest.TestCase):
             self.context.set_offline(False)
             version[0] = ""
 
+    def test_updates_wait_for_the_person_unless_told_otherwise(self):
+        home = "window.WORDS && WORDS.en.home"
+        self.page.wait_for_selector("#home:not([hidden])")
+        self.page.click("#prefsGo")
+        self.assertEqual([True, False], [self.page.is_checked("#autoCheck"), self.page.is_checked("#autoTake")])
+        version[0] = "98.0.0"
+        try:
+            for _ in range(2):   # the browser itself finds the new worker, and the pages stay as they are
+                self.page.reload()
+                self.page.evaluate("navigator.serviceWorker.getRegistration().then((r) => r.update())")
+                self.page.wait_for_timeout(1500)
+            self.assertEqual("Your apps", self.page.evaluate(home))
+            self.page.click("#prefsGo")
+            self.page.check("#autoTake")
+            self.page.click("#prefsGo")
+            self.page.evaluate("localStorage.removeItem('checked')")
+            self.page.reload()
+            self.page.wait_for_function(home + " === 'Renewed apps'", timeout=20000)
+            self.page.wait_for_selector("#home:not([hidden])")
+            self.page.click("#prefsGo")
+            self.page.uncheck("#autoCheck")
+            self.assertTrue(self.page.is_disabled("#autoTake"))
+        finally:
+            version[0] = ""
+
     def test_looks_and_languages(self):
         self.page.wait_for_selector("#examples .card")
         self.assertEqual("en", self.page.get_attribute("html", "lang"))
@@ -342,6 +367,34 @@ class App(unittest.TestCase):
         self.page.reload()
         self.page.wait_for_selector("#home:not([hidden])")
         self.assertEqual(["fr", "sketch", "dark"], [self.page.get_attribute("html", k) for k in ("lang", "data-skin", "data-mode")])
+        self.assertEqual([], self.errors)
+
+    def test_the_source_of_a_page_has_its_tab_when_asked_for(self):
+        self.connect("https://github.com/me/play/blob/main/docs/read.md")
+        self.page.wait_for_selector(".md h1")
+        self.assertFalse(self.page.is_visible("#tabs"))
+        there = self.page.url
+        self.page.goto(HOME)
+        self.page.wait_for_selector("#cards .card")
+        self.page.click("#prefsGo")
+        self.page.check("#source")
+        self.page.goto(there)
+        self.page.click("#tabSource")
+        self.assertTrue(self.page.inner_text("#source code").startswith("# A page\n\n![p](pic.svg)"))
+        self.assertFalse(self.page.is_visible("#page"))
+        self.page.click("#tabPage")
+        self.assertEqual("A page", self.page.inner_text(".md h1"))
+        self.assertEqual([], self.errors)
+
+    def test_going_back_from_an_app_shows_the_cards(self):
+        self.connect("https://github.com/me/play/blob/main/docs/read.md")
+        for back in (lambda: self.page.click("#back"), self.page.go_back):
+            self.page.wait_for_selector(".md h1")
+            back()
+            self.page.wait_for_selector("#cards .card")
+            self.page.wait_for_timeout(600)
+            self.assertEqual([HOME, True], [self.page.url, self.page.is_visible("#home")])
+            self.page.click("#cards .card")
         self.assertEqual([], self.errors)
 
     def test_what_a_private_repository_has_published(self):

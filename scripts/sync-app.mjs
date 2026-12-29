@@ -11,5 +11,5 @@ const had = (() => { try { return JSON.parse(readFileSync(new URL('version.json'
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')), worker = new URL('sw.js', to)
 // android: the last version that changed mobile/android, the only reason to ask for a new package
 writeFileSync(new URL('version.json', to), JSON.stringify({ version, date: had.version === version && had.date ? had.date : new Date().toISOString().slice(0, 10), android: '2.2.0' }) + '\n')
-writeFileSync(worker, readFileSync(worker, 'utf8').replace(/'shell-[^']*'/, `'shell-${version}'`))   // another version, another worker
+writeFileSync(worker, readFileSync(worker, 'utf8').replace(/VERSION = '[^']*'/, `VERSION = '${version}'`))   // another version, another worker
 for (const f of ['connect.js', 'connect.css', 'look.js', 'words.js', 'keys.js', 'view.html', 'view.js', 'view.css', 'icon.svg', 'qr-read.js', 'qr-write.js', 'vendor/marked.js', 'vendor/purify.js', 'vendor/highlight.js', 'vendor/mermaid.js']) copyFileSync(new URL(f, from), new URL(f, to))

@@ -37,7 +37,7 @@
     put({ homeTitle: t.home, exTitle: t.examples, exHide: t.hide, addHead: t.addTitle, mineLabel: t.mine, scanLabel: t.scan, scanText: t.scanText, askLabel: t.address, askText: t.addressText, localLabel: t.local, localText: t.localText, scanTitle: t.scan, picture: t.picture, codeLabel: t.code, codeGo: t.open, whereLabel: t.where, whereHelp: t.whereHelp, keyLabel: t.key, keyHelp: t.keyHelp, makeOne: t.make, deployLabel: t.deploy, deployText: t.deployText, askGo: t.open,
       signTitle: t.mine, system: t.system, systemText: t.systemText, withKey: t.withKey, accountKey: t.accountKey, makeAll: t.makeAll, signGo: t.signIn, reposTitle: t.mine, signOut: t.signOut, allLabel: t.all, whole: t.whole, published: t.deploy, filesLabel: t.files, treeBack: '← ' + t.back, allowTitle: t.allow, allowText: t.allowText, allowGo: t.allowGo, allowNo: t.allowNo, waitTitle: t.wait, waitText: t.waitText, early: t.early,
       setOpen: t.open, aloneLabel: t.alone, alone: t.aloneGo, offLabel: t.off, offText: t.offText, offGo: t.offGo, shareLabel: t.share, shareText: t.shareText, share: t.shareGo, ownTitle: t.ownKey, ownMake: t.make, ownPaste: t.paste, ownGo: t.use, forgetLabel: t.forget, forgetText: t.forgetText, forget: t.forgetGo,
-      prefsTitle: t.settings, langLabel: t.language, modeLabel: t.mode, skinLabel: t.skin, accentLabel: t.accent, radiusLabel: t.radius, fontLabel: t.font, browserLabel: t.browser, browserText: t.browserText, exShow: t.showEx, check: t.check, newsGo: t.update, newsNo: t.later });
+      sourceLabel: t.source, updatesLabel: t.updates, autoCheckLabel: t.autoCheck, autoTakeLabel: t.autoTake, prefsTitle: t.settings, langLabel: t.language, modeLabel: t.mode, skinLabel: t.skin, accentLabel: t.accent, radiusLabel: t.radius, fontLabel: t.font, browserLabel: t.browser, browserText: t.browserText, exShow: t.showEx, check: t.check, newsGo: t.update, newsNo: t.later });
     all$('.back').forEach(function (b) { b.textContent = '← ' + t.back; }); $('prefsGo').setAttribute('aria-label', t.settings); $('signMore').setAttribute('aria-label', t.withKey);
     ['search', 'filter'].forEach(function (k) { var w = k === 'search' ? t.search : t.filter; $(k).placeholder = w; $(k).setAttribute('aria-label', w); }); $('account').setAttribute('aria-label', t.account);
   }
@@ -51,10 +51,13 @@
     options($('lang'), Object.keys(LANGS).map(function (k) { return [k, LANGS[k]]; }), prefs.lang || 'en'); options($('mode'), [['', t.auto], ['light', t.light], ['dark', t.dark]], prefs.mode); options($('font'), [['', t.fontSans], ['serif', t.fontSerif], ['mono', t.fontMono], ['hand', t.fontHand]], prefs.font);
     $('accent').value = prefs.accent || '#3455eb'; $('radius').value = prefs.radius === undefined ? 16 : prefs.radius; $('own2').hidden = prefs.skin !== 'custom'; $('exShow').hidden = !prefs.hide;
     $('skins').replaceChildren.apply($('skins'), LOOK.skins.map(function (k) { var i = el('i'), b = el('button', { type: 'button', onclick: function () { set({ skin: k }); $('skins').querySelector('[aria-pressed=true]').focus(); } }, i, SKIN[k] || t[k]); i.style.background = LOOKS[k]; b.setAttribute('aria-pressed', String((prefs.skin || 'minimal') === k)); return b; }));
+    $('source').checked = !!prefs.source; $('autoCheck').checked = !prefs.nocheck; $('autoTake').checked = !!prefs.auto && !prefs.nocheck; $('autoTake').disabled = !!prefs.nocheck;
     $('browserRow').hidden = !about.browsers; if (about.browsers) options($('browser'), [['', t.browserAuto + (about.browsers[0] ? ' (' + about.browsers[0].name + ')' : '')]].concat(about.browsers.map(function (b) { return [b.id, b.name]; }), [['system', t.browserTabs]]), prefs.browser);
     about.version && put({ version: called(), updated: t.updated.replace('{0}', since()) }); $('check').hidden = !host.update; $('checkState').textContent = '';
   }
   ['lang', 'mode', 'font', 'browser', 'accent'].forEach(function (k) { $(k).addEventListener('change', function () { var c = {}; c[k] = this.value; set(c); }); }); $('radius').addEventListener('change', function () { set({ radius: +this.value }); });
+  $('source').addEventListener('change', function () { set({ source: this.checked }); });
+  $('autoCheck').addEventListener('change', function () { set({ nocheck: !this.checked }); }); $('autoTake').addEventListener('change', function () { set({ auto: this.checked }); });
   $('prefsGo').addEventListener('click', function () { if (!$('prefs').hidden) return cards(); preferences(); show('prefs'); }); $('exShow').addEventListener('click', function () { set({ hide: false }); }); $('exHide').addEventListener('click', function () { set({ hide: true }); cards(); });
 
   /* ---------- the cards ---------- */
@@ -66,6 +69,7 @@
     return li;
   }
   function cards() {
+    direct = false;
     id = ''; settings = false; without = false; history.replaceState(null, '', location.pathname);
     return host.apps().then(function (d) {
       list = d.apps; info = d; document.title = t.home; $('brand').textContent = d.title || 'Apps'; show('home');
@@ -80,7 +84,10 @@
   all$('.back').forEach(function (b) { b.addEventListener('click', cards); }); $('logo').addEventListener('click', cards);
 
   /* ---------- opening one ---------- */
-  function leave() { location.assign(home); }
+  /** Going back from an app shows the cards. When it was opened by its own icon there is nothing behind it */
+  function leave() { if (direct) { location.replace(home); return; } history.replaceState(null, '', location.pathname); location.assign(home); }
+  var direct = !!id && !settings;
+  window.addEventListener('pageshow', function (e) { if (e.persisted) { direct = false; cards(); } });
   function look() {
     return host.state(id).then(function (s) {
       home = s.home; state = s; document.title = s.title;
@@ -221,7 +228,7 @@
   /* ---------- new versions ---------- */
   function news(asked) {
     if (!host.update) return; if (asked) $('checkState').textContent = t.waitText;
-    return host.update().then(function (d) { try { localStorage.setItem('checked', Date.now()); } catch (e) { /* private window */ } if (asked) $('checkState').textContent = d.news ? '' : t.latest; if (d.news) { $('newsText').textContent = t.news.replace('{0}', d.news.version); $('news').hidden = false; } }).catch(function (e) { if (asked) $('checkState').textContent = why(e); });
+    return host.update().then(function (d) { try { localStorage.setItem('checked', Date.now()); } catch (e) { /* private window */ } if (asked) $('checkState').textContent = d.news ? '' : t.latest; if (d.news && !asked && prefs.auto && !d.news.package && !$('home').hidden) { $('news').hidden = false; $('newsGo').click(); return; } if (d.news) { $('newsText').textContent = t.news.replace('{0}', d.news.version); $('news').hidden = false; } }).catch(function (e) { if (asked) $('checkState').textContent = why(e); });
   }
   $('check').addEventListener('click', function () { news(true); }); $('newsNo').addEventListener('click', function () { $('news').hidden = true; });
   $('newsGo').addEventListener('click', function () {
@@ -234,8 +241,8 @@
   window.addEventListener('hashchange', function () { if (linked()) location.reload(); });
   window.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'n') { e.preventDefault(); cards(); } });
   words();
-  host.prefs().then(function (d) { about = d; if (d.version) { words(); since(); } if (d.prefs && (d.prefs.skin || d.prefs.lang || d.prefs.mode || d.prefs.browser || d.prefs.hide)) { prefs = d.prefs; LOOK.put(prefs); } words(); }).catch(function () { /* those of this browser */ }).then(host.apps).then(function (d) {
-    list = d.apps; info = d; var last = 0; try { last = +localStorage.getItem('checked') || 0; } catch (e) { /* private window */ } if (Date.now() - last > 864e5) news(false);
+  host.prefs().then(function (d) { about = d; if (d.version) { words(); since(); } if (d.prefs && (d.prefs.skin || d.prefs.lang || d.prefs.mode || d.prefs.browser || d.prefs.hide || d.prefs.auto || d.prefs.source || d.prefs.nocheck)) { prefs = d.prefs; LOOK.put(prefs); } words(); }).catch(function () { /* those of this browser */ }).then(host.apps).then(function (d) {
+    list = d.apps; info = d; var last = 0; try { last = +localStorage.getItem('checked') || 0; } catch (e) { /* private window */ } if (Date.now() - last > 864e5 && !prefs.nocheck) setTimeout(function () { news(false); }, 1200);
     var known = id && list.some(function (a) { return a.id === id; });
     if (linked() && !known && navigator.standalone && id) return add({ code: linked() });   // the first time from an icon of the home screen of an iPhone
     if (linked() && !known) { var w = linked(); history.replaceState(null, '', location.pathname); show('scanner'); $('code').value = w; $('codeGo').focus(); return; }

@@ -29,10 +29,10 @@ Scan a QR code, and it opens with its own name and icon. After the first time it
 - 📷 **Opens with a QR code.** It holds the address of the repository and a read-only key.
 - 📦 **Turns an app into its own program.** A copy that opens only that app, ready to give away. On phones, its own icon.
 - ✈️ **Works offline.** The first visit keeps what the app needs. New versions arrive when there is a network.
-- 📝 **Reads Markdown as GitHub does, and more.** Contents, alerts, task lists, colored code, Mermaid diagrams, videos and questions that can be answered. The [manual](examples/markdown/README.md) shows it all ([español](examples/markdown/README.es.md), [Deutsch](examples/markdown/README.de.md)).
+- 📝 **Reads Markdown as GitHub does, and more.** Contents, alerts, task lists, colored code, a tab with the source, Mermaid diagrams, videos and questions that can be answered. The [manual](examples/markdown/README.md) shows it all ([español](examples/markdown/README.es.md), [Deutsch](examples/markdown/README.de.md)).
 - 🗂 **Serves any page properly.** An internal server instead of `file://`, so scripts, styles and data load. Python backends too, on computers.
 - 🎨 **Eight looks** (minimalist, iOS, Android, Mac OS X, Windows 95, Windows 2000, sketch, your own), light and dark, in six languages.
-- 🎒 **Portable and up to date.** Nothing to install, it fits on a USB stick, and it asks before updating itself.
+- 🎒 **Portable and up to date.** Nothing to install, and it fits on a USB stick. It looks for new versions and asks before installing them, or does it by itself: you choose.
 
 ## Get it
 

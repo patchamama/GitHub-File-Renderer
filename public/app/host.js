@@ -7,10 +7,14 @@
   });
   function version(now) { return fetch('version.json' + (now && now !== 'all' ? '?new' : ''), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { return now === 'android' ? d.android : now === 'all' ? d : d.version; }).catch(function () { if (now && now !== 'all') throw Core.wrong(0); return ''; }); }
   function newer(a, b) { a = String(a).split('.'); b = String(b).split('.'); for (var i = 0; i < 3; i++) if ((+a[i] || 0) !== (+b[i] || 0)) return (+a[i] || 0) > (+b[i] || 0); return false; }
-  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', function () { var h = document.getElementById('home'); if (h && !h.hidden) location.reload(); });   // a new version came by itself
-  function renew() {   // brings every page of the new version, and begins again with them
+  var began = version('all').then(function (d) { return d.version; });
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', function () { Promise.all([began, version('all')]).then(function (v) { var h = document.getElementById('home'); if (v[1].version !== v[0] && h && !h.hidden) location.reload(); }); });   // it was renewed without asking, as was chosen
+  /** Brings the newest worker, and tells it to take all the pages of its version; then everything begins again with them */
+  function renew() {
     return navigator.serviceWorker.getRegistration().then(function (r) {
-      if (!r) return; return r.update().then(function () { var w = r.installing || r.waiting; return !w || w.state === 'activated' ? null : new Promise(function (ok, no) { w.addEventListener('statechange', function () { if (w.state === 'activated') ok(); if (w.state === 'redundant') no(Core.wrong(0)); }); }); });
+      if (!r) return null; return r.update().then(function () { var w = r.installing || r.waiting; return !w || w.state === 'activated' ? null : new Promise(function (ok, no) { w.addEventListener('statechange', function () { if (w.state === 'activated') ok(); if (w.state === 'redundant') no(Core.wrong(0)); }); }); }).then(function () {
+        return new Promise(function (ok, no) { var c = new MessageChannel(); c.port1.onmessage = function (e) { if (e.data === 'taken') ok(); else no(Core.wrong(0)); }; r.active.postMessage('take', [c.port2]); });
+      });
     }).then(function () { location.reload(); return new Promise(function () { /* until it does */ }); });
   }
   function path(p) { return p.split('/').map(encodeURIComponent).join('/'); }
@@ -40,7 +44,7 @@
     keep: function (id, ids, tick) { return app(id).then(function (a) { return a.keep(ids, tick).then(function () { return ids ? a.drop() : null; }); }); },
     accounts: function (x) { return (x ? x.forget ? Core.signOut(x.forget) : Core.sign(x.token) : Promise.resolve()).then(Core.accounts).then(function (l) { return { accounts: l.map(function (a) { return { login: a.login }; }) }; }); },
     repos: function (q) { return Core.repos(q).then(function (l) { return { repos: l }; }); }, tree: Core.tree,
-    prefs: function () { return ready.then(function () { return version('all'); }).then(function (v) { return { version: v.version, date: v.date }; }); },
+    prefs: function (p) { return (p ? Core.memo('auto', !!p.auto && !p.nocheck) : Promise.resolve()).then(function () { return ready; }).then(function () { return version('all'); }).then(function (v) { return { version: v.version, date: v.date }; }); },
     browse: function (url) { window.open(url, '_blank', 'noopener'); return Promise.resolve(); },
     alone: function (id) { return app(id).then(function (a) { if (apple) return onHome(a.conn); if (!phone) return { hint: true }; return picture(a.conn).then(function (p) { phone.pin(id, a.conn.title, p); return {}; }); }); }
   };
@@ -49,7 +53,7 @@
     return Promise.all([version(true), version(false), version('android')]).then(function (v) {
       if (newer(v[0], v[1])) return go ? renew() : { news: { version: v[0] } };
       if (!phone || made || !newer(v[2], phone.version())) return { news: null };
-      if (!go) return { news: { version: v[2] } }; window.open('https://github.com/patchamama/GitHub-File-Renderer/releases/latest/download/apps-android.apk', '_blank'); return { news: null };
+      if (!go) return { news: { version: v[2], package: true } }; window.open('https://github.com/patchamama/GitHub-File-Renderer/releases/latest/download/apps-android.apk', '_blank'); return { news: null };
     });
   };
 })();

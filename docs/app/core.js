@@ -215,5 +215,5 @@
   function step() { var n = 0; return running || keep(null, function () { n++; }, function () { return n >= 2; }); }
   return { conn: c, file: file, groups: groups, keep: keep, drop: drop, step: step, forget: forget };
   }
-  root.Core = { accounts: accounts, sign: sign, signOut: signOut, repos: repos, tree: look, open: open, apps: apps, app: app, encode: encode, decode: decode, address: address, kind: kind, wrong: wrong };
+  root.Core = { memo: function (k, v) { return v === undefined ? get(k) : set(k, v); }, accounts: accounts, sign: sign, signOut: signOut, repos: repos, tree: look, open: open, apps: apps, app: app, encode: encode, decode: decode, address: address, kind: kind, wrong: wrong };
 })(self);

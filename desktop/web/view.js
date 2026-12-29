@@ -5,7 +5,18 @@
   var q = new URLSearchParams(location.search), app = q.get('app'), file = q.get('file') || 'README.md', root = new URL(app ? 'app/' + app + '/' : '/', location.href).href;
   function path(p) { return p.split('/').map(encodeURIComponent).join('/'); }
   function here(p) { return location.pathname + '?' + (app ? 'app=' + app + '&' : '') + 'file=' + encodeURIComponent(p); }
-  var at = root + path(file), page = document.getElementById('page'), look = {}; try { look = JSON.parse(localStorage.getItem('look')) || {}; } catch (e) { /* private window */ } if (look.mode) document.documentElement.dataset.mode = look.mode;
+  var at = root + path(file), page = document.getElementById('page'), look = {}; try { look = JSON.parse(localStorage.getItem('look')) || {}; } catch (e) { /* private window */ }
+  var asked = app ? Promise.resolve(look) : fetch('/__app/api/look').then(function (r) { return r.ok ? r.json() : look; }).catch(function () { return look; });   // in the program the settings are asked for: this app has an address of its own
+  asked.then(function (l) { look = l; if (l.mode) document.documentElement.dataset.mode = l.mode; });
+  var TABS = { en: ['Page', 'Source'], es: ['Página', 'Fuente'], de: ['Seite', 'Quelltext'], it: ['Pagina', 'Sorgente'], pt: ['Página', 'Fonte'], fr: ['Page', 'Source'] };
+  /** The text as it was written, with its lines numbered, beside the page */
+  function source(text) {
+    var names = TABS[look.lang] || TABS.en, box = document.getElementById('source'), pre = el('pre', 'raw'), c = el('code'), h = window.hljs; c.textContent = text; try { c.innerHTML = h.highlight(text, { language: 'markdown' }).value; } catch (e) { /* plain is good enough */ }
+    pre.append(el('span', 'lines', text.replace(/\n$/, '').split('\n').map(function (x, i) { return i + 1; }).join('\n')), c); box.append(pre, copy(text)); document.getElementById('tabs').hidden = false;
+    var pair = [['tabPage', 'page'], ['tabSource', 'source']]; function show(n) { pair.forEach(function (p, i) { document.getElementById(p[1]).hidden = i !== n; var t = document.getElementById(p[0]); t.setAttribute('aria-selected', String(i === n)); t.tabIndex = i === n ? 0 : -1; }); document.getElementById('toc').style.visibility = n ? 'hidden' : ''; window.scrollTo(0, 0); }
+    pair.forEach(function (p, i) { var t = document.getElementById(p[0]); t.textContent = names[i]; t.onclick = function () { show(i); }; t.onkeydown = function (e) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { show(1 - i); document.getElementById(pair[1 - i][0]).focus(); } }; }); show(0);
+  }
+  function copy(text) { var b = el('button', 'copy', '⧉'); b.type = 'button'; b.setAttribute('aria-label', 'Copy'); b.onclick = function () { navigator.clipboard.writeText(text).then(function () { b.textContent = '✓'; setTimeout(function () { b.textContent = '⧉'; }, 1500); }); }; return b; }
   var ICON = { note: 'ℹ', tip: '💡', important: '❗', warning: '⚠', caution: '⛔' };
   function slug(s, used) { var a = s.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-'), n = used[a]; used[a] = (n || 0) + 1; return n ? a + '-' + n : a; }
   function parts(text) {   // the data at the top of some pages is shown as a table, as GitHub does
@@ -55,7 +66,7 @@
     page.querySelectorAll('p').forEach(function (x) { if (/^\[TOC\]$/i.test(x.textContent.trim())) { var c = el('ol', 'index'); [].forEach.call(list.children, function (i) { if (i.className !== 'H1') c.append(i.cloneNode(true)); }); x.replaceWith(c); } });
     page.querySelectorAll('pre code').forEach(function (c) {
       var m = /language-([\w+#-]+)/.exec(c.className), n = m && m[1], h = window.hljs; if (n === 'quiz') { c.parentNode.replaceWith(quiz(c.textContent)); return; } if (n === 'mermaid') { var x = el('div', 'diagram', '…'); drawn.push({ box: x, text: c.textContent }); c.parentNode.replaceWith(x); return; } try { if (h) c.innerHTML = n && h.getLanguage(n) ? h.highlight(c.textContent, { language: n }).value : n ? c.innerHTML : h.highlightAuto(c.textContent).value; } catch (e) { /* plain is good enough */ }
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = '⧉'; b.setAttribute('aria-label', 'Copy'); b.onclick = function () { navigator.clipboard.writeText(c.textContent).then(function () { b.textContent = '✓'; setTimeout(function () { b.textContent = '⧉'; }, 1500); }); }; c.parentNode.append(b);
+      c.parentNode.append(copy(c.textContent));
     });
     page.querySelectorAll('table').forEach(function (x) { var d = document.createElement('div'); d.className = 'wide'; x.replaceWith(d); d.append(x); });
     function real(u) { var r = u.startsWith('/') && !u.startsWith('//') ? new URL(u.slice(1), root) : new URL(u, at); var g = /^https:\/\/github\.com\/[^/]+\/[^/]+\/(?:blob|raw)\//.test(r.href); return g ? new URL(r.href.replace('github.com', 'raw.githubusercontent.com').replace(/\/(blob|raw)\//, '/')) : r; }
@@ -70,7 +81,7 @@
     var h1 = page.querySelector('h1'); document.title = h1 ? h1.textContent : file.replace(/^.*\//, '');
     if (location.hash) { var to = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (to) to.scrollIntoView(); }
   }
-  document.getElementById('path').textContent = file; document.getElementById('back').onclick = function () { history.back(); }; document.getElementById('back').hidden = history.length < 3;
+  document.getElementById('path').textContent = file; document.getElementById('back').onclick = function () { history.back(); }; document.getElementById('back').hidden = history.length < 2;
   document.getElementById('list').addEventListener('click', function () { document.getElementById('toc').open = false; });
-  fetch(at).then(function (r) { if (!r.ok) throw r; return r.text(); }).then(paint).catch(function (e) { page.textContent = e && e.status ? 'Not found: ' + file : 'No connection'; });
+  fetch(at).then(function (r) { if (!r.ok) throw r; return r.text(); }).then(function (text) { paint(text); return asked.then(function (l) { if (l.source) source(text); }); }).catch(function (e) { page.textContent = e && e.status ? 'Not found: ' + file : 'No connection'; });
 })();
