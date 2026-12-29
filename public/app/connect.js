@@ -241,7 +241,7 @@
   window.addEventListener('hashchange', function () { if (linked()) location.reload(); });
   window.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'n') { e.preventDefault(); cards(); } });
   words();
-  host.prefs().then(function (d) { about = d; if (d.version) { words(); since(); } if (d.prefs && (d.prefs.skin || d.prefs.lang || d.prefs.mode || d.prefs.browser || d.prefs.hide || d.prefs.auto || d.prefs.source || d.prefs.nocheck)) { prefs = d.prefs; LOOK.put(prefs); } words(); }).catch(function () { /* those of this browser */ }).then(host.apps).then(function (d) {
+  host.prefs().then(function (d) { about = d; if (d.version) { words(); since(); } if (d.prefs && (d.prefs.skin || d.prefs.lang || d.prefs.mode || d.prefs.browser || d.prefs.hide || d.prefs.auto || d.prefs.source || d.prefs.nocheck)) { prefs = d.prefs; LOOK.put(prefs); } words(); if (!$('prefs').hidden) preferences(); }).catch(function () { /* those of this browser */ }).then(host.apps).then(function (d) {
     list = d.apps; info = d; var last = 0; try { last = +localStorage.getItem('checked') || 0; } catch (e) { /* private window */ } if (Date.now() - last > 864e5 && !prefs.nocheck) setTimeout(function () { news(false); }, 1200);
     var known = id && list.some(function (a) { return a.id === id; });
     if (linked() && !known && navigator.standalone && id) return add({ code: linked() });   // the first time from an icon of the home screen of an iPhone
@@ -250,6 +250,6 @@
     if (query.has('all')) return cards();
     if (d.single && !list.length) return add({ single: true });
     if ((d.preset || d.single) && list.length === 1) return go(list[0].id, false);
-    return cards();
+    return $('prefs').hidden ? cards() : null;   // the person was quicker
   }).catch(cards);
 })();

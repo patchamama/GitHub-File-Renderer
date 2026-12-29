@@ -397,6 +397,11 @@ class App(unittest.TestCase):
             self.page.click("#cards .card")
         self.assertEqual([], self.errors)
 
+    def test_settings_opened_at_once_get_the_version_too(self):
+        self.page.click("#prefsGo")
+        self.page.wait_for_function("document.getElementById('version').textContent.startsWith('Version ')")
+        self.assertTrue(self.page.is_visible("#prefs"))
+
     def test_what_a_private_repository_has_published(self):
         self.page.click("#goAsk")
         self.page.check("#deploy")
