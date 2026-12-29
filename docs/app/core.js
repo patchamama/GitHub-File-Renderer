@@ -30,31 +30,36 @@
   /* ---------- addresses and codes ---------- */
   function address(s) {
     s = String(s || '').trim().replace(/\/$/, '');
+    if (/^https?:\/\//.test(s) && !/^https?:\/\/(www\.)?github\.com(\/|$)/.test(s)) return check({ site: s });
     if (/^https?:\/\//.test(s)) { var u = new URL(s); if (!/^(www\.)?github\.com$/.test(u.hostname)) throw wrong(400); s = decodeURIComponent(u.pathname).replace(/^\/|\/$/g, ''); }
     var p = s.split('/'), c = { repo: p[0] + '/' + String(p[1] || '').replace(/\.git$/, ''), ref: '', path: '', token: '' };
     if (p[2] === 'tree' || p[2] === 'blob') { c.ref = p[3] || ''; c.path = p.slice(4).join('/'); }
     return check(c);
   }
   function check(c) {
+    if (c.site) { var u; try { u = new URL(c.site); } catch (e) { throw wrong(400); } if (u.protocol !== 'https:' || u.username || u.hostname.indexOf('.') < 0) throw wrong(400); return { site: u.href, repo: '', ref: '', path: '', token: '' }; }
     if (!/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(c.repo) || /\/\.{1,2}$/.test(c.repo) || !/^[A-Za-z0-9._/-]{0,200}$/.test(c.ref || '') || /(^|\/)\.\.(\/|$)/.test(c.path || '')) throw wrong(400);
     return { repo: c.repo, ref: c.ref || '', path: c.path || '', token: c.token || '' };
   }
   function decode(s) {
     try { var b = atob(s.trim().slice(PREFIX.length).replace(/-/g, '+').replace(/_/g, '/')); return check(JSON.parse(new TextDecoder().decode(Uint8Array.from(b, function (x) { return x.charCodeAt(0); })))); } catch (e) { throw wrong(400); }
   }
-  function encode(c) { return PREFIX + btoa(String.fromCharCode.apply(null, new TextEncoder().encode(JSON.stringify({ repo: c.repo, ref: c.ref, path: c.path, token: c.token })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function encode(c) { return PREFIX + btoa(String.fromCharCode.apply(null, new TextEncoder().encode(JSON.stringify(c.site ? { site: c.site } : { repo: c.repo, ref: c.ref, path: c.path, token: c.token })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 
   /* ---------- the apps ---------- */
   function kind(path) { return KIND[path.replace(/^.*\./, '').toLowerCase()] || 'application/octet-stream'; }
   function key(path) { return 'https://kept.invalid/' + escape(path); }
   function apps() { return get('apps').then(function (l) { return l || []; }); }
-  function name(c) { return root.crypto.subtle.digest('SHA-256', new TextEncoder().encode([c.repo.toLowerCase(), c.ref, c.path].join('\n'))).then(function (b) { return Array.from(new Uint8Array(b).slice(0, 5), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
+  function name(c) { return root.crypto.subtle.digest('SHA-256', new TextEncoder().encode([c.repo.toLowerCase(), c.ref, c.path].concat(c.site || []).join('\n'))).then(function (b) { return Array.from(new Uint8Array(b).slice(0, 5), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
   /** What the repository has published: the branch and folder of GitHub Pages; without permission to ask for that, the usual places */
   function published(c) {
     return ask(c, API + '/repos/' + c.repo + '/pages', 'application/vnd.github+json').then(function (r) { return r.json(); }, function (e) { if (e.code === 0) throw e; return {}; }).then(function (p) {
       return ask(c, API + '/repos/' + c.repo, 'application/vnd.github+json').then(function (r) { return r.json(); }).then(function (r) {
         var places = (p.source && p.build_type !== 'workflow' ? [[p.source.branch, p.source.path.replace(/^\/|\/$/g, '')]] : []).concat([['gh-pages', ''], [r.default_branch, 'docs'], [r.default_branch, 'dist'], [r.default_branch, 'public'], [r.default_branch, '']]);
-        return places.reduce(function (q, w) { return q.catch(function (e) { if (e.code !== 404) throw e; var x = { repo: c.repo, ref: w[0], token: c.token }; return remote(x, (w[1] ? w[1] + '/' : '') + 'index.html').then(function () { c.ref = w[0]; c.path = w[1]; }); }); }, Promise.reject(wrong(404))).catch(function (e) { throw e.code === 404 ? wrong(410) : e; });
+        return places.reduce(function (q, w) { return q.catch(function (e) { if (e.code !== 404) throw e; var x = { repo: c.repo, ref: w[0], token: c.token }; return remote(x, (w[1] ? w[1] + '/' : '') + 'index.html').then(function () { c.ref = w[0]; c.path = w[1]; }); }); }, Promise.reject(wrong(404))).catch(function (e) {
+          if (e.code === 404 && !r.private && r.has_pages) { var o = c.repo.split('/'); c.site = p.html_url || 'https://' + o[0].toLowerCase() + '.github.io/' + (o[1].toLowerCase() === o[0].toLowerCase() + '.github.io' ? '' : o[1] + '/'); c.repo = c.ref = c.path = ''; return; }   // a workflow publishes it: it is in no branch, but everybody can see it
+          throw e.code === 404 ? wrong(410) : e;
+        });
       });
     });
   }
@@ -63,25 +68,41 @@
     var repo = c.repo.split('/')[1], p = c.path.replace(/^\/|\/$/g, ''), last = p.replace(/\/(README|index)\.[^/]*$/i, '').replace(/^.*\//, '').replace(/\.[^.]*$/, '');
     return (!p ? repo : /^(README|index|docs)$/.test(last) ? repo + ' · ' + p : last).replace(/-/g, ' ');
   }
+  /** A page chosen by itself has the name and the picture it says it has, not those of the folder it is in */
+  function itself(c, text) {
+    var t = /<title[^>]*>([^<]{1,80})<\/title>/i.exec(text), l = /<link\b[^>]*\brel=["']?(?:shortcut )?icon["']?[^>]*>/i.exec(text), h = l && /\bhref=["']?([^"'\s>]+)/i.exec(l[0]);
+    if (t && t[1].trim()) c.title = c.short = t[1].trim().replace(/\s+/g, ' ').replace(/&amp;/g, '&');
+    if (h && !/^(data:|[a-z]+:|\/\/)/i.test(h[1])) { var u = decodeURIComponent(new URL(h[1].replace(/^\//, ''), 'https://x.invalid/' + (h[1][0] === '/' ? '' : c.entry)).pathname.slice(1)); if (/\.(svg|png|ico|jpe?g|webp|gif)$/i.test(u)) c.icon = u; }
+  }
+  /** A website that is already published: it is shown as it is, from its own address */
+  function website(c, named) {
+    c.title = c.short = named || new URL(c.site).pathname.replace(/^\/|\/$/g, '').replace(/^.*\//, '').replace(/-/g, ' ') || new URL(c.site).hostname; c.icon = ''; c.color = '#14171c'; c.dir = c.packs = c.entry = '';
+    return fetch(c.site, { credentials: 'omit' }).then(function (r) { if (!r.ok) throw wrong(r.status); return r.text(); }).then(function (t) {   // not every site lets itself be read; then its address is enough
+      var n = /<title[^>]*>([^<]{1,80})<\/title>/i.exec(t), l = /<link\b[^>]*\brel=["']?(?:shortcut )?icon["']?[^>]*>/i.exec(t), h = l && /\bhref=(?:"([^"]+)"|'([^']+)')/i.exec(l[0]); if (n && !named) c.title = c.short = n[1].trim(); if (h) { h = h[1] || h[2]; c.icon = /^data:image\//.test(h) ? h.length < 8000 ? h : '' : new URL(h, c.site).href; }
+    }, function (e) { if (e.code) throw e; }).then(function () { return c; });
+  }
   function open(what) {
     var c; return Promise.resolve().then(function () {
       var word = String(what.code || '').trim();
       c = /^app1\./.test(word) ? decode(word) : address(what.address || word);
       if (what.token) c.token = String(what.token).trim();
+      if (c.site) return null;
       return !c.token && what.account ? accounts().then(function (l) { l.forEach(function (a) { if (a.login === what.account) { c.token = a.token; c.account = a.login; } }); }) : null;
     }).then(function () {
+      if (c.site) return null;
       if (what.deploy) return published(c);
       return c.ref && !c.account ? null : ask(c, API + '/repos/' + c.repo, 'application/vnd.github+json').then(function (r) { return r.json(); }).then(function (r) { c.ref = c.ref || r.default_branch; c.private = r.private; });
     }).then(function () {
+      if (c.site) return website(c, what.title);
       var dir = c.path.replace(/^\/|\/$/g, ''), entry = '';
       if (/\.[A-Za-z0-9]+$/.test(dir)) { entry = dir.replace(/^.*\//, ''); dir = dir.replace(/\/?[^/]*$/, ''); }
       var at = function (n) { return dir ? dir + '/' + n : n; };
       return remote(c, at('app.json')).then(function (r) { return r.json(); }, function (e) { if (e.code === 404) return {}; throw e; }).then(function (m) {
         c.dir = dir; c.title = m.title || called(c); c.short = m.short || c.title; c.icon = m.icon ? at(m.icon) : ''; c.color = m.color || '#14171c'; c.packs = m.packs ? at(m.packs) : ''; c.program = !!m.backend;
         var names = entry || m.entry ? [entry || m.entry] : ['index.html', 'README.md'];
-        return names.reduce(function (p, n) { return p.catch(function (e) { if (e.code !== 404 && e.code !== -1) throw e; return remote(c, at(n)).then(function () { c.entry = at(n); }); }); }, Promise.reject(wrong(-1)));
+        return names.reduce(function (p, n) { return p.catch(function (e) { if (e.code !== 404 && e.code !== -1) throw e; return remote(c, at(n)).then(function (r) { c.entry = at(n); return entry && entry !== m.entry && /\.html?$/i.test(n) ? r.text().then(function (t) { itself(c, t); }) : null; }); }); }, Promise.reject(wrong(-1)));
       });
-    }).then(function () { return name(c); }).then(function (id) { c.id = id; delete live[id]; return apps(); }).then(function (l) {
+    }).then(function () { if (what.title) c.title = c.short = String(what.title).slice(0, 80); return name(c); }).then(function (id) { c.id = id; delete live[id]; return apps(); }).then(function (l) {
       var i = l.findIndex(function (x) { return x.id === c.id; }); if (i < 0) l.push(c); else l[i] = c; return set('apps', l);
     }).then(function () { if (root.navigator.storage && root.navigator.storage.persist) root.navigator.storage.persist().catch(function () { /* the browser decides */ }); return c; });
   }
@@ -106,7 +127,7 @@
   /** The commit the branch is at, asked again every two minutes; without a network the last one known */
   function current() {
     if (Date.now() - seen.at < FRESH) return Promise.resolve(seen.sha);
-    return ask(c, API + '/repos/' + c.repo + '/commits/' + encodeURIComponent(c.ref), 'application/vnd.github.sha').then(function (r) { return r.text(); }).then(function (t) { seen = { at: Date.now(), sha: t.trim() }; return seen.sha; }, function () { seen = { at: Date.now(), sha: '' }; return ''; });
+    return ask(c, API + '/repos/' + c.repo + '/commits/' + encodeURIComponent(c.ref), 'application/vnd.github.sha').then(function (r) { return r.text(); }).then(function (t) { seen = { at: Date.now(), sha: t.trim() }; return seen.sha; }, function (e) { seen = { at: Date.now(), sha: e.code === 0 ? '' : '?' + Date.now() }; return seen.sha; });   // without a key GitHub answers 60 times an hour: then every file is asked for by itself, never taken for the last one
   }
 
   /* ---------- files ---------- */
@@ -169,6 +190,7 @@
   }
   /** -> {groups: [{id, title, size, pieces, have, want}], whole: true when all that is wanted is here} */
   function groups() {
+    if (c.site) return Promise.resolve({ groups: [], whole: true });
     return Promise.resolve().then(function () {
       return index(c).then(function (x) {
         if (!x) return get(WANT).then(function (w) { return { groups: [], whole: w === 'done' }; });

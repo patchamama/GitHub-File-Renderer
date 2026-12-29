@@ -23,8 +23,10 @@
       <li><button type="button" id="goAsk"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="4"/><path d="m11 11 8-8m-3 3 3 3"/></svg><b id="askLabel"></b><small id="askText"></small></button></li>
       <li id="localWay"><button type="button" id="goLocal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/></svg><b id="localLabel"></b><small id="localText"></small></button></li>
     </ul>
+    <p class="center"><button id="recsGo" type="button"></button></p>
     <p id="foot"></p>
   </section>
+  <section id="recs" hidden><button class="plain back" type="button"></button><h1 id="recsTitle"></h1><p id="recsText"></p><ul id="recList" class="cards"></ul></section>
   <section id="scanner" class="sheet" hidden>
     <h1 id="scanTitle"></h1>
     <video id="video" muted playsinline hidden></video>

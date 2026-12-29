@@ -24,6 +24,7 @@ type To struct {
 	Host    bool   `json:"host,omitempty"`    // no token of its own: the session of the GitHub CLI or GITHUB_TOKEN of this computer
 	Account string `json:"account,omitempty"` // no key of its own: that of an account of the person, on this device only
 	Private bool   `json:"private,omitempty"`
+	Site    string `json:"site,omitempty"`    // a website that is already published, in place of a repository
 	Local   string `json:"local,omitempty"`   // a folder of this computer in place of a repository
 	Deploy  bool   `json:"-"`                 // find first what the repository has published (GitHub Pages)
 	Backend bool   `json:"backend,omitempty"` // the person allowed the program of this repository to run
@@ -36,6 +37,13 @@ var (
 
 // Check tells what is wrong.
 func (t To) Check() error {
+	if t.Site != "" {
+		u, err := url.Parse(t.Site)
+		if err != nil || u.Scheme != "https" || u.User != nil || !strings.Contains(u.Hostname(), ".") {
+			return errors.New("site: expected https://")
+		}
+		return nil
+	}
 	switch {
 	case t.Local != "" && !filepath.IsAbs(t.Local):
 		return errors.New("local: expected a whole path")
@@ -51,6 +59,11 @@ func (t To) Check() error {
 
 // Address reads what a person pastes: owner/name, or an address of github.com with its branch and path.
 func Address(s string) (To, error) {
+	s = strings.TrimSpace(s)
+	if u, err := url.Parse(s); err == nil && strings.HasPrefix(u.Scheme, "http") && !strings.EqualFold(strings.TrimPrefix(strings.ToLower(u.Host), "www."), "github.com") {
+		t := To{Site: s}
+		return t, t.Check()
+	}
 	s = strings.TrimSuffix(strings.TrimSpace(s), "/")
 	if u, err := url.Parse(s); err == nil && u.Host != "" {
 		if u.Host != "github.com" && u.Host != "www.github.com" {
@@ -130,7 +143,7 @@ func Inside(s string) (To, error) {
 
 // ID names an app by what it opens: the same one asked for twice is one.
 func (t To) ID() string {
-	h := sha256.Sum256([]byte(strings.ToLower(t.Repo) + "\n" + t.Ref + "\n" + t.Path + t.Local))
+	h := sha256.Sum256([]byte(strings.ToLower(t.Repo) + "\n" + t.Ref + "\n" + t.Path + t.Local + t.Site))
 	return hex.EncodeToString(h[:5])
 }
 

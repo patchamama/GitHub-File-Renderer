@@ -54,9 +54,10 @@ The programs have no paid certificate. The first time, on Windows choose *More i
 | A repository of yours | *My repositories*, then the page |
 | Something you were given | *Scan a QR code*, with the camera or from a picture |
 | Any repository | *Address and key*. The key is only for private ones |
+| A website that is already published | *Address and key*, with its `https://` address. It is shown from there, so it needs the internet unless it works offline by itself |
 | A page of your computer | *A page of this computer*, or drop the file on the program |
 
-In an app, **Ctrl+N**, or ten touches at the top of the screen, bring all the apps back.
+With several apps, a small tab at the right edge leads back to all of them. **Ctrl+N**, or ten touches at the top of the screen, do it always. *Recommendations* has public pages and retro games to begin with.
 
 The [example website](examples/web) has three games to try it with, in English, Spanish and German: tic-tac-toe, chess against Stockfish and draughts with three sets of rules.
 
@@ -115,7 +116,7 @@ Without `packs`, a repository is kept for offline use up to 4,000 files or 600 M
 <details>
 <summary><b>Published sites</b></summary>
 
-With *Open what it has published*, `owner/name` is enough. The app looks for the branch and folder of GitHub Pages, then `gh-pages`, `docs`, `dist` and `public`. To ask for the first one the token also needs *Pages: Read-only*. A site that exists only as the result of a workflow, not as files in a branch, cannot be opened.
+With *Open what it has published*, `owner/name` is enough. The app looks for the branch and folder of GitHub Pages, then `gh-pages`, `docs`, `dist` and `public`. To ask for the first one the token also needs *Pages: Read-only*. A public site that a workflow builds, and is in no branch, is opened from its own address; a private one cannot be.
 
 </details>
 

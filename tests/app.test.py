@@ -22,7 +22,7 @@ INDEX = {"groups": [{"id": "base", "title": {"en": "Base"}, "for": ["*"], "size"
 FILES = {
     "app.json": json.dumps({"title": "Chess", "entry": "index.html", "icon": "icon.svg", "packs": "packs/index.json.gz"}).encode(),
     "index.html": b"<!doctype html><title>Game</title><script src='data/a.js'></script><h1>Board</h1><a href='__app/settings'>settings</a>",
-    "docs/read.md": b"# A page\n\n![p](pic.svg)\n\n> [!NOTE]\n> read [the next](more/next.md)\n\n```js\nlet a // in the code\n```", "docs/more/next.md": b"# Next\n\n[the game](../../index.html)", "docs/tips.html": b"<a href='more/next.md'>md</a>", "docs/pic.svg": b"<svg xmlns='http://www.w3.org/2000/svg'/>", "site/index.html": b"<h1>Published</h1>",
+    "docs/read.md": b"# A page\n\n![p](pic.svg)\n\n> [!NOTE]\n> read [the next](more/next.md)\n\n```js\nlet a // in the code\n```", "docs/more/next.md": b"# Next\n\n[the game](../../index.html)", "docs/tips.html": b"<title>Useful tips</title><a href='more/next.md'>md</a>", "docs/pic.svg": b"<svg xmlns='http://www.w3.org/2000/svg'/>", "site/index.html": b"<h1>Published</h1>",
     "icon.svg": b"<svg xmlns='http://www.w3.org/2000/svg'/>", "packs/index.json.gz": gzip.compress(json.dumps(INDEX).encode()),
     "packs/aaaaaaaaaaaa.gz": gzip.compress(PACK), "packs/bbbbbbbbbbbb.gz": gzip.compress(b"xyz"),
 }
@@ -61,7 +61,7 @@ class Hub(http.server.BaseHTTPRequestHandler):
         if path == "/repos/me/play/pages":
             return self.answer(200, b'{"build_type":"legacy","source":{"branch":"main","path":"/site"}}')
         if path.startswith("/repos/me/play/commits/"):
-            return self.answer(200, commit[0].encode())
+            return self.answer(200, commit[0].encode()) if commit[0] else self.answer(403)
         body = FILES.get(path.removeprefix("/repos/me/play/contents/"))
         return self.answer(404) if body is None else self.answer(200, body, ETag='"%d"' % hash(body))
 
@@ -354,7 +354,7 @@ class App(unittest.TestCase):
     def test_looks_and_languages(self):
         self.page.wait_for_selector("#examples .card")
         self.assertEqual("en", self.page.get_attribute("html", "lang"))
-        self.assertEqual(2, self.page.locator("#examples .card").count())
+        self.assertEqual(3, self.page.locator("#examples .card").count())
         for lang, word in (("es", "Ajustes"), ("de", "Einstellungen"), ("it", "Impostazioni"), ("pt", "Definições"), ("fr", "Réglages")):
             if not self.page.is_visible("#prefs"):
                 self.page.click("#prefsGo")
@@ -402,6 +402,60 @@ class App(unittest.TestCase):
         self.page.wait_for_function("document.getElementById('version').textContent.startsWith('Version ')")
         self.assertTrue(self.page.is_visible("#prefs"))
 
+    def test_with_several_apps_a_page_leads_back_to_them(self):
+        self.connect()
+        self.page.wait_for_url("**/app/*/index.html")
+        self.page.wait_for_timeout(500)
+        self.assertEqual(0, self.page.locator("#apps-tab").count())   # a single one needs no way back
+        self.page.goto(HOME)
+        self.connect("https://github.com/me/play/blob/main/docs/tips.html")
+        self.page.wait_for_url("**/docs/tips.html")
+        self.page.wait_for_selector("#apps-tab", state="attached")
+        box = self.page.locator("#apps-tab").bounding_box()
+        self.page.mouse.click(box["x"] + box["width"] - 8, box["y"] + 4)
+        self.page.keyboard.press("Enter")   # the first of its two choices has the focus
+        self.page.wait_for_selector("#cards .card >> nth=1")
+        self.assertEqual(["Chess", "Useful tips"], [c.inner_text().strip().splitlines()[-1] for c in self.page.query_selector_all("#cards .card")])
+        self.connect("https://github.com/me/play/blob/main/docs/read.md")
+        self.page.click("#apps:visible")
+        self.page.wait_for_selector("#cards .card >> nth=2")
+
+    def test_the_newest_files_also_when_github_counts_the_questions(self):
+        self.connect()
+        self.page.wait_for_url("**/app/*/index.html")
+        old, FILES["index.html"], commit[0] = FILES["index.html"], b"<h1>New</h1>", ""   # no answer about the branch
+        try:
+            self.page.reload()
+            self.assertEqual("New", self.page.inner_text("h1"))
+        finally:
+            FILES["index.html"], commit[0] = old, "1"
+
+    def test_a_published_website_is_an_app_too(self):
+        def answer(route):
+            route.fulfill(status=200, headers={"Access-Control-Allow-Origin": "*", "Content-Type": "text/html"}, body="<title>Out there</title><link rel=icon href='data:image/svg+xml,%3Csvg%2F%3E'><h1>A site</h1>")
+        self.context.route("https://some.example/**", answer)
+        self.context.route("https://patchamama.github.io/**", answer)
+        self.page.click("#goAsk")
+        self.page.fill("#address", "https://some.example/play/")
+        self.page.click("#askGo")
+        self.page.wait_for_url("**/frame.html?app=*")
+        self.assertEqual("A site", self.page.frame_locator("iframe").locator("h1").inner_text())
+        self.page.goto(HOME)
+        self.page.wait_for_selector("#cards .card")
+        self.assertTrue(self.page.inner_text("#cards .card").strip().endswith("Out there"))
+        self.page.click(".gear")
+        self.page.click("#shareLabel")
+        self.page.click("#share")   # it has no key, so it can always be given away
+        self.page.wait_for_selector("#qr svg")
+        self.page.goto(HOME)
+        self.page.click("#recsGo")
+        self.assertEqual(5, self.page.locator("#recList .card").count())
+        self.page.click("#recList .card >> nth=0")
+        self.page.wait_for_url("**/frame.html?app=*")
+        self.page.goto(HOME)
+        self.page.wait_for_selector("#cards .card >> nth=1")
+        self.assertIn("Calibre Chess Viewer", self.page.inner_text("#cards"))
+
     def test_what_a_private_repository_has_published(self):
         self.page.click("#goAsk")
         self.page.check("#deploy")
@@ -413,7 +467,7 @@ class App(unittest.TestCase):
 
     def test_addresses(self):
         self.assertEqual(["me/play", "app", "a b/c"], self.page.evaluate("(() => { const c = Core.address('https://github.com/me/play/tree/app/a%20b/c'); return [c.repo, c.ref, c.path]; })()"))
-        for bad in ("me", "https://example.com/a/b", "me/..", "me/play/tree/app/../../x"):
+        for bad in ("me", "http://example.com/a/b", "me/..", "me/play/tree/app/../../x"):
             self.assertEqual(400, self.page.evaluate("(a) => { try { Core.address(a); return 0; } catch (e) { return e.code; } }", bad), bad)
 
 

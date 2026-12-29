@@ -40,6 +40,7 @@ type Server struct {
 	First  string       // page of the viewer opened at the start; empty: what the app is for
 	Now    func() time.Time
 
+	Named  string // the name to use for a website
 	Resume string // the key of the version before, whose window is open
 	Hub    *Hub   // the collection this app is part of, or that this window shows; nil: an app by itself
 	Lang   string // of this computer: what is kept for use without a network
@@ -178,6 +179,11 @@ func (s *Server) home() string {
 	if s.collection() {
 		return "/__app/web/connect.html"
 	}
+	if t := s.now.to.Site; t != "" && s.now.frame {
+		return "/__app/web/frame.html"
+	} else if t != "" {
+		return t // it does not let itself be shown inside another page
+	}
 	if s.Hub != nil && isText(s.App.Entry) {
 		return "/__app/web/view.html?file=" + url.QueryEscape(s.App.Entry)
 	}
@@ -276,7 +282,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(p, "/__app/web/"):
 		http.StripPrefix("/__app/web/", http.FileServerFS(s.Web)).ServeHTTP(w, r)
 	case p == "/__app/api/look" && s.Hub != nil: // an app has another address, so its pages do not see what the cards remember
-		reply(w, s.Hub.Settings(), nil)
+		reply(w, struct {
+			Prefs
+			Apps  int    `json:"apps"`
+			Site  string `json:"site"`
+			Title string `json:"title"`
+		}{s.Hub.Settings(), len(s.Hub.Cards()), s.now.to.Site, s.App.Title}, nil)
 	case p == "/__app/api/app":
 		a := s.App
 		public := map[string]any{"title": a.Title, "entry": a.Entry, "browse": a.Browse, "lang": a.Lang, "expires": a.Expires, "generator": s.Extra != nil}

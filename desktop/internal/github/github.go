@@ -67,12 +67,17 @@ func (c *Client) current(ctx context.Context, repo, ref string) string {
 	}
 	ctx, stop := context.WithTimeout(ctx, 8*time.Second)
 	defer stop()
-	if res, err := c.get(ctx, API+"/repos/"+escape(repo)+"/commits/"+url.PathEscape(ref), "application/vnd.github.sha", ""); err == nil {
+	res, err := c.get(ctx, API+"/repos/"+escape(repo)+"/commits/"+url.PathEscape(ref), "application/vnd.github.sha", "")
+	if err == nil {
 		b, err := io.ReadAll(io.LimitReader(res.Body, 100))
 		res.Body.Close()
 		if err == nil {
 			had.sha = strings.TrimSpace(string(b))
 		}
+	}
+	var g *Error
+	if err != nil && errors.As(err, &g) { // it answers, but not this: without a key only 60 times an hour. Then every file is asked for by itself
+		had.sha = "?" + time.Now().String()
 	}
 	had.at = time.Now()
 	c.commit[k] = had
@@ -98,6 +103,7 @@ type Repo struct {
 	Branch  string `json:"default_branch"`
 	About   string `json:"description"`
 	Pushed  string `json:"pushed_at"`
+	Pages   bool   `json:"has_pages"`
 }
 
 // Error is an answer of GitHub other than 200.

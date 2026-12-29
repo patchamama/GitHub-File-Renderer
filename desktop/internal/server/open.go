@@ -7,6 +7,7 @@ import (
 	"html"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -42,6 +43,9 @@ type opened struct {
 	want     []string           // groups of the packs kept for use without a network
 	stop     context.CancelFunc // ends the download
 	busy     bool
+	frame    bool   // a website that lets itself be shown inside
+	picture  []byte // of a website
+	kind     string
 	loose    looseState
 }
 
@@ -71,6 +75,15 @@ func published(ctx context.Context, c *github.Client, t *connect.To) error {
 			return err
 		}
 	}
+	if r.Pages && !r.Private { // a workflow publishes it: it is in no branch, but everybody can see it
+		owner, name, _ := strings.Cut(r.Name, "/")
+		at := "https://" + strings.ToLower(owner) + ".github.io/"
+		if !strings.EqualFold(name, owner+".github.io") {
+			at += name + "/"
+		}
+		*t = connect.To{Site: at}
+		return nil
+	}
 	return &github.Error{Code: 410, Text: "nothing published"}
 }
 
@@ -83,10 +96,25 @@ func heading(b []byte) string {
 	return ""
 }
 
+var linked, pointed = regexp.MustCompile(`(?i)<link\b[^>]*\brel=["']?(?:shortcut )?icon["']?[^>]*>`), regexp.MustCompile(`(?i)\bhref=["']?([^"'\s>:]+\.(?:svg|png|ico|jpe?g|webp|gif))["'\s>]`)
+
+// picture is the icon a page names, beside it.
+func picture(b []byte) string {
+	if m := pointed.FindSubmatch(linked.Find(b[:min(len(b), 1<<16)])); m != nil && m[1][0] != '/' {
+		if p, err := url.PathUnescape(string(m[1])); err == nil {
+			return p
+		}
+	}
+	return ""
+}
+
 // Show opens a repository in place of what was there. With test only it says whether it could.
 func (s *Server) Show(ctx context.Context, t connect.To) error {
 	if err := t.Check(); err != nil {
 		return err
+	}
+	if t.Site != "" {
+		return s.showSite(ctx, t, s.Named)
 	}
 	token := t.Token
 	if token == "" && t.Host {
@@ -105,6 +133,9 @@ func (s *Server) Show(ctx context.Context, t connect.To) error {
 	if t.Deploy {
 		if err := published(ctx, c, &t); err != nil {
 			return err
+		}
+		if t.Site != "" {
+			return s.showSite(ctx, t, s.Named)
 		}
 	}
 	if t.Ref == "" {
@@ -165,9 +196,16 @@ func (s *Server) Show(ctx context.Context, t connect.To) error {
 		}
 		o.packs = &packs.Store{Index: x, Dir: filepath.Join(connect.Folder(s.App.ID), "packs"), At: path.Dir(path.Join(o.dir, m.Packs)), Get: func(ctx context.Context, p string) ([]byte, error) { return c.Fetch(ctx, t.Repo, t.Ref, p) }}
 	}
-	if m.Title == "" && t.Local != "" && entry != "" && isPage(entry) {
-		if b, err := c.File(ctx, t.Repo, t.Ref, entry); err == nil {
-			m.Title = heading(b)
+	if chosen := path.Ext(strings.Trim(t.Path, "/")) != "" && path.Base(t.Path) != m.Entry; isPage(entry) && (chosen || t.Local != "" && m.Title == "") {
+		if b, err := c.File(ctx, t.Repo, t.Ref, entry); err == nil { // a page chosen by itself has its own name and picture
+			if h := heading(b); h != "" {
+				m.Title = h
+			}
+			if i := picture(b); i != "" {
+				if i = path.Join(path.Dir(entry), i); o.dir == "" || strings.HasPrefix(i, o.dir+"/") {
+					m.Icon = strings.TrimPrefix(strings.TrimPrefix(i, o.dir), "/")
+				}
+			}
 		}
 	}
 	if m.Title == "" {
@@ -182,6 +220,9 @@ func (s *Server) Show(ctx context.Context, t connect.To) error {
 			}
 		}
 		m.Title = strings.ReplaceAll(m.Title, "-", " ")
+	}
+	if s.Named != "" {
+		m.Title = s.Named
 	}
 	s.mu.Lock()
 	old, stop := s.now.program, s.now.stop

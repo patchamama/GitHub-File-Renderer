@@ -92,6 +92,11 @@ func (h *Hub) Get(ctx context.Context, id string) (*kid, error) {
 		return nil, &github.Error{Code: 404, Text: "no such app"}
 	}
 	k := h.fresh(id)
+	for _, c := range h.Cards() {
+		if c.ID == id && t.Site != "" {
+			k.Named = c.Title
+		}
+	}
 	if err := k.Show(ctx, t); err != nil {
 		return nil, err
 	}
@@ -131,8 +136,9 @@ func (h *Hub) settings(s *Server, all bool) string {
 }
 
 // add opens a repository and puts it in the list.
-func (h *Hub) add(ctx context.Context, t connect.To) (string, error) {
+func (h *Hub) add(ctx context.Context, t connect.To, title string) (string, error) {
 	k := h.fresh("0000000000")
+	k.Named = title
 	if err := k.Show(ctx, t); err != nil { // first with a name for the time being: the branch may not be known yet
 		return "", err
 	}
@@ -141,6 +147,7 @@ func (h *Hub) add(ctx context.Context, t connect.To) (string, error) {
 	k.Close()
 	os.RemoveAll(connect.Folder(h.name("0000000000")))
 	next := h.fresh(id)
+	next.Named = k.App.Title
 	if err := next.Show(ctx, t); err != nil {
 		return "", err
 	}
@@ -154,6 +161,9 @@ func (h *Hub) add(ctx context.Context, t connect.To) (string, error) {
 				card.Icon = Kind(i, b)
 			}
 		}
+	}
+	if p := next.now.picture; p != nil && os.WriteFile(filepath.Join(connect.Folder(h.name(id)), "icon"), p, 0o600) == nil {
+		card.Icon = next.now.kind
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -202,7 +212,7 @@ func (h *Hub) First(at string) string {
 func (h *Hub) Open(t connect.To) (string, error) {
 	ctx, stop := context.WithTimeout(context.Background(), 40*time.Second)
 	defer stop()
-	id, err := h.add(ctx, t)
+	id, err := h.add(ctx, t, "")
 	if err != nil {
 		return "", err
 	}
@@ -268,7 +278,7 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		k.Server.mu.RLock()
 		defer k.Server.mu.RUnlock()
 		o := k.now
-		reply(w, map[string]any{"title": k.App.Title, "home": at, "asksBackend": o.manifest.Backend != nil && !o.to.Backend, "private": o.to.Private, "local": o.to.Local != "", "own": o.to.Token != "", "repo": o.to.Repo, "ref": o.to.Ref, "path": o.to.Path, "step": o.step, "fail": o.fail, "ready": o.manifest.Backend == nil || o.program != nil}, err)
+		reply(w, map[string]any{"title": k.App.Title, "home": at, "asksBackend": o.manifest.Backend != nil && !o.to.Backend, "private": o.to.Private, "local": o.to.Local != "", "site": o.to.Site != "", "own": o.to.Token != "", "repo": o.to.Repo, "ref": o.to.Ref, "path": o.to.Path, "step": o.step, "fail": o.fail, "ready": o.manifest.Backend == nil || o.program != nil}, err)
 	case "offline":
 		k.offline(w, r)
 	case "code":
@@ -308,8 +318,8 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (h *Hub) open(w http.ResponseWriter, r *http.Request, id string) {
 	var in struct {
-		Code, Address, Token, Account, Local string
-		Host, Backend, Keep, Deploy, Single  bool
+		Code, Address, Token, Account, Local, Title string
+		Host, Backend, Keep, Deploy, Single         bool
 	}
 	if r.Method != "POST" || json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in) != nil {
 		http.Error(w, "not from the app", http.StatusForbidden)
@@ -363,6 +373,6 @@ func (h *Hub) open(w http.ResponseWriter, r *http.Request, id string) {
 		reply(w, nil, &github.Error{Code: 400, Text: err.Error()})
 		return
 	}
-	id, err = h.add(r.Context(), t)
+	id, err = h.add(r.Context(), t, in.Title)
 	reply(w, map[string]string{"id": id}, err)
 }

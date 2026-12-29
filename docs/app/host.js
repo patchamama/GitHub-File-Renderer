@@ -18,8 +18,8 @@
     }).then(function () { location.reload(); return new Promise(function () { /* until it does */ }); });
   }
   function path(p) { return p.split('/').map(encodeURIComponent).join('/'); }
-  function icon(c) { return c.icon ? HOME + 'app/' + c.id + '/' + path(c.icon) : ''; }
-  function home(c) { return /\.(md|markdown)$/i.test(c.entry) ? HOME + 'view.html?app=' + c.id + '&file=' + encodeURIComponent(c.entry) : HOME + 'app/' + c.id + '/' + path(c.entry); }
+  function icon(c) { if (c.site) return c.icon; return c.icon ? HOME + 'app/' + c.id + '/' + path(c.icon) : ''; }
+  function home(c) { return c.site ? HOME + 'frame.html?app=' + c.id : /\.(md|markdown)$/i.test(c.entry) ? HOME + 'view.html?app=' + c.id + '&file=' + encodeURIComponent(c.entry) : HOME + 'app/' + c.id + '/' + path(c.entry); }
   function app(id) { return ready.then(function () { return Core.app(id); }).then(function (a) { if (!a) throw Core.wrong(404); return a; }); }
   /** A key can be given away when it was made for that: not the one of an account */
   function free(c) { if ((c.account && c.private) || /^gh[a-z]_/.test(c.token)) throw Core.wrong(409); return c; }
@@ -37,7 +37,7 @@
     host: false, web: true,
     apps: function () { return ready.then(Core.apps).then(function (l) { return { preset: !!made && !all, apps: l.map(function (c) { return { id: c.id, title: c.title, icon: icon(c) }; }) }; }); },
     open: function (x) { return Core.open(made && !all && !/^app1\./.test(x.code || '') && !x.address ? { code: made, token: x.token || x.code } : x); },
-    state: function (id) { return app(id).then(function (a) { var c = a.conn; return { title: c.title, home: home(c), ready: true, noProgram: c.program, repo: c.repo, ref: c.ref, path: c.path, private: c.private }; }); },
+    state: function (id) { return app(id).then(function (a) { var c = a.conn; return { title: c.title, home: home(c), ready: true, noProgram: c.program, repo: c.repo, ref: c.ref, path: c.path, private: c.private, site: !!c.site }; }); },
     code: function (id) { return app(id).then(function (a) { return { code: Core.encode(free(a.conn)) }; }); },
     forget: function (id) { return app(id).then(function (a) { return a.forget(); }); },
     offline: function (id) { return app(id).then(function (a) { return a.groups(); }); },

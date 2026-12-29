@@ -5,7 +5,15 @@
   'use strict';
   var REPO = 'patchamama/GitHub-File-Renderer', EXAMPLES = [
     { name: 'exWeb', address: REPO + '/tree/main/examples/web', icon: 'https://raw.githubusercontent.com/' + REPO + '/main/examples/web/icon.svg', hue: 205 },
+    { name: 'exGames', address: REPO + '/blob/main/examples/web/games.html', icon: 'https://raw.githubusercontent.com/' + REPO + '/main/examples/web/pictures/games.svg', hue: 25 },
     { name: 'exMd', address: REPO + '/blob/main/examples/markdown/README.md', letter: 'M', hue: 265 }];
+  // Public pages and games: repositories are kept for use without a network, the websites need it
+  var RECS = [
+    { title: 'Calibre Chess Viewer', note: 'recChess', address: 'https://patchamama.github.io/calibre-chess-viewer/', letter: '♞', hue: 150 },
+    { title: 'Pong', note: 'recKeys', address: 'jakesgordon/javascript-pong/tree/master', letter: '◧', hue: 215 },
+    { title: 'Tetris', note: 'recKeys', address: 'jakesgordon/javascript-tetris/tree/master', letter: '▟', hue: 285 },
+    { title: 'Racer', note: 'recKeys', address: 'jakesgordon/javascript-racer/blob/master/v4.final.html', letter: '⚑', hue: 5 },
+    { title: 'PICO-8', note: 'recPico', address: 'https://www.lexaloffle.com/bbs/?cat=7', letter: '8', hue: 330 }];
   var LANGS = { en: 'English', es: 'Español', de: 'Deutsch', it: 'Italiano', pt: 'Português', fr: 'Français' };
   var SKIN = { win95: 'Windows 95', win2000: 'Windows 2000', macosx: 'Mac OS X', ios: 'iOS', android: 'Android' }, LOOKS = { minimal: '#3455eb', custom: 'linear-gradient(90deg,#e11d48,#f59e0b,#10b981,#3b82f6)', ios: 'linear-gradient(#5ac8fa,#007aff)', android: '#d0bcff', macosx: 'linear-gradient(#cfe4ff,#2f7ce0)', win95: '#008080', win2000: 'linear-gradient(90deg,#0a246a,#a6caf0)', sketch: '#fbf8ef' };
   var $ = function (id) { return document.getElementById(id); }, all$ = function (q) { return [].slice.call(document.querySelectorAll(q)); }, t;
@@ -26,7 +34,7 @@
       return pcAsk('offline', { app: id }, { want: ids, drop: true }).then(function look() { return pc.offline(id).then(function (d) { var a = 0, n = 0; d.groups.forEach(function (g) { if (g.want) { a += g.size; n += g.kept; } }); if (tick) tick(n, a); return d.whole ? d : new Promise(function (ok) { setTimeout(ok, 1500); }).then(look); }); });
     }
   };
-  var host = window.AppConnection || pc, query = new URLSearchParams(location.search), id = query.get('app') || '', settings = query.has('settings'), without = false, list = [], info = {}, home = '/', prefs = LOOK.last(), about = {}, state = null, VIEWS = ['home', 'scanner', 'ask', 'sign', 'repos', 'tree', 'allow', 'wait', 'settings', 'prefs'];
+  var host = window.AppConnection || pc, query = new URLSearchParams(location.search), id = query.get('app') || '', settings = query.has('settings'), without = false, list = [], info = {}, home = '/', prefs = LOOK.last(), about = {}, state = null, VIEWS = ['home', 'recs', 'scanner', 'ask', 'sign', 'repos', 'tree', 'allow', 'wait', 'settings', 'prefs'];
 
   function show(x) { VIEWS.forEach(function (n) { $(n).hidden = n !== x; }); if (x !== 'scanner') camera(false); window.scrollTo(0, 0); }
   function why(e) { return t['e' + e.code] || e.message || t.e0; }
@@ -34,7 +42,7 @@
   /* ---------- words and looks ---------- */
   function words() {
     var l = LANGS[prefs.lang] ? prefs.lang : 'en'; t = window.WORDS[l]; document.documentElement.lang = l;
-    put({ homeTitle: t.home, exTitle: t.examples, exHide: t.hide, addHead: t.addTitle, mineLabel: t.mine, scanLabel: t.scan, scanText: t.scanText, askLabel: t.address, askText: t.addressText, localLabel: t.local, localText: t.localText, scanTitle: t.scan, picture: t.picture, codeLabel: t.code, codeGo: t.open, whereLabel: t.where, whereHelp: t.whereHelp, keyLabel: t.key, keyHelp: t.keyHelp, makeOne: t.make, deployLabel: t.deploy, deployText: t.deployText, askGo: t.open,
+    put({ homeTitle: t.home, exTitle: t.examples, exHide: t.hide, addHead: t.addTitle, recsGo: t.recs, recsTitle: t.recs, recsText: t.recsText, mineLabel: t.mine, scanLabel: t.scan, scanText: t.scanText, askLabel: t.address, askText: t.addressText, localLabel: t.local, localText: t.localText, scanTitle: t.scan, picture: t.picture, codeLabel: t.code, codeGo: t.open, whereLabel: t.where, whereHelp: t.whereHelp, keyLabel: t.key, keyHelp: t.keyHelp, makeOne: t.make, deployLabel: t.deploy, deployText: t.deployText, askGo: t.open,
       signTitle: t.mine, system: t.system, systemText: t.systemText, withKey: t.withKey, accountKey: t.accountKey, makeAll: t.makeAll, signGo: t.signIn, reposTitle: t.mine, signOut: t.signOut, allLabel: t.all, whole: t.whole, published: t.deploy, filesLabel: t.files, treeBack: '← ' + t.back, allowTitle: t.allow, allowText: t.allowText, allowGo: t.allowGo, allowNo: t.allowNo, waitTitle: t.wait, waitText: t.waitText, early: t.early,
       setOpen: t.open, aloneLabel: t.alone, alone: t.aloneGo, offLabel: t.off, offText: t.offText, offGo: t.offGo, shareLabel: t.share, shareText: t.shareText, share: t.shareGo, ownTitle: t.ownKey, ownMake: t.make, ownPaste: t.paste, ownGo: t.use, forgetLabel: t.forget, forgetText: t.forgetText, forget: t.forgetGo,
       sourceLabel: t.source, updatesLabel: t.updates, autoCheckLabel: t.autoCheck, autoTakeLabel: t.autoTake, prefsTitle: t.settings, langLabel: t.language, modeLabel: t.mode, skinLabel: t.skin, accentLabel: t.accent, radiusLabel: t.radius, fontLabel: t.font, browserLabel: t.browser, browserText: t.browserText, exShow: t.showEx, check: t.check, newsGo: t.update, newsNo: t.later });
@@ -62,9 +70,9 @@
 
   /* ---------- the cards ---------- */
   function hue(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
-  function card(title, icon, letter, tone, open, more) {
+  function card(title, icon, letter, tone, open, more, note) {
     var i = el('i', { textContent: letter || title.slice(0, 1).toUpperCase() }); i.style.setProperty('--hue', tone === undefined ? hue(title) : tone);
-    var pic = icon ? el('img', { alt: '', src: icon, onerror: function () { pic.replaceWith(i); } }) : i, li = el('li', {}, el('button', { type: 'button', className: 'card', onclick: open }, pic, el('span', { textContent: title })));
+    var pic = icon ? el('img', { alt: '', src: icon, onerror: function () { pic.replaceWith(i); } }) : i, li = el('li', {}, el('button', { type: 'button', className: 'card', onclick: open }, pic, el('span', { textContent: title }), note && el('small', { textContent: note })));
     if (more) { var g = el('button', { type: 'button', className: 'gear', onclick: more, innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg>' }); g.setAttribute('aria-label', t.appSettings.replace('{0}', title)); li.append(g); }
     return li;
   }
@@ -75,11 +83,14 @@
       list = d.apps; info = d; document.title = t.home; $('brand').textContent = d.title || 'Apps'; show('home');
       $('mineBox').hidden = !list.length; $('cards').replaceChildren.apply($('cards'), list.map(function (a) { return card(a.title, a.icon, '', undefined, function () { go(a.id, false); }, function () { go(a.id, true); }); }));
       $('exBox').hidden = !!prefs.hide || !!d.preset; $('examples').replaceChildren.apply($('examples'), EXAMPLES.map(function (x) { return card(t[x.name], x.icon, x.letter, x.hue, function () { add({ address: x.address }); }); }));
-      $('ways').hidden = false; $('foot').textContent = about.version ? called() : ''; $('mineWay').hidden = !!d.preset; $('localWay').hidden = !host.pick || !!d.preset; $('mineText').textContent = t.mineText;
+      $('recsGo').hidden = !!d.preset; $('ways').hidden = false; $('foot').textContent = about.version ? called() : ''; $('mineWay').hidden = !!d.preset; $('localWay').hidden = !host.pick || !!d.preset; $('mineText').textContent = t.mineText;
       if (!d.preset) host.accounts().then(function (a) { var f = (a.found || []).join(', '); $('mineText').textContent = a.accounts.length ? a.accounts.map(function (x) { return x.login; }).join(', ') : f ? t.found.replace('{0}', f) : t.mineText; seen = a; }).catch(function () { /* later */ });
       if (d.preset && !list.length) ask();
     }).catch(function (e) { show('home'); put({ mineText: why(e) }); });
   }
+  $('recsGo').addEventListener('click', function () {
+    $('recList').replaceChildren.apply($('recList'), RECS.map(function (x) { return card(x.title, '', x.letter, x.hue, function () { add({ address: x.address, title: x.title }); }, null, t[x.note]); })); show('recs');
+  });
   function go(x, set) { id = x; settings = set; without = false; history.replaceState(null, '', '?app=' + id + (set ? '&settings' : '')); var m = document.querySelector('link[rel=manifest]'); if (m) m.href = 'manifest.webmanifest?app=' + id; return look(); }
   all$('.back').forEach(function (b) { b.addEventListener('click', cards); }); $('logo').addEventListener('click', cards);
 
@@ -156,7 +167,7 @@
   function pick(f) { return add({ code: word({ repo: shown.name, ref: shown.ref, path: f || '' }), account: $('account').value }); }
   $('whole').addEventListener('click', function () { pick(''); }); $('published').addEventListener('click', function () { add({ address: shown.name, deploy: true, account: $('account').value }); });
   /** What a code without a key says, as an address that can be read */
-  function plain(w) { try { var c = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(w.slice(5).replace(/-/g, '+').replace(/_/g, '/')), function (x) { return x.charCodeAt(0); }))); return c.token ? w : 'https://github.com/' + c.repo + (c.ref ? '/tree/' + c.ref + (c.path ? '/' + c.path : '') : ''); } catch (e) { return w; } }
+  function plain(w) { try { var c = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(w.slice(5).replace(/-/g, '+').replace(/_/g, '/')), function (x) { return x.charCodeAt(0); }))); return c.site || (c.token ? w : 'https://github.com/' + c.repo + (c.ref ? '/tree/' + c.ref + (c.path ? '/' + c.path : '') : '')); } catch (e) { return w; } }
   function word(c) { return 'app1.' + btoa(String.fromCharCode.apply(null, new TextEncoder().encode(JSON.stringify(c)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 
   /* ---------- the camera ---------- */
@@ -168,7 +179,7 @@
     if (!w || !h) return ''; var k = Math.min(1, 1200 / Math.max(w, h)), g = eye.getContext('2d', { willReadFrequently: true }); eye.width = Math.round(w * k); eye.height = Math.round(h * k); g.drawImage(source, 0, 0, eye.width, eye.height);
     var d = g.getImageData(0, 0, eye.width, eye.height), q = window.jsQR(d.data, d.width, d.height); return q ? bare(q.data) : '';
   }
-  function known(w) { return /^app1\./.test(w) || /^https?:\/\/(www\.)?github\.com\//.test(w); }
+  function known(w) { return /^app1\./.test(w) || /^https:\/\/[^\s/]+\.[^\s]+$/.test(w); }
   function scanned(w) { add(/^app1\./.test(w) ? { code: w } : { address: w }); }
   function camera(on) {
     if (!on) { if (stream) stream.getTracks().forEach(function (x) { x.stop(); }); stream = null; $('video').hidden = true; return; }
@@ -187,7 +198,7 @@
 
   /* ---------- the settings of an app ---------- */
   function details(s) {
-    put({ setTitle: s.title, aloneText: host.web ? t.alonePhone : t.aloneText, aloneState: '', shareFail: '' }); $('shared').hidden = $('own').hidden = true; $('share').hidden = false; $('aloneBox').hidden = !!(info.single && !query.has('all')); $('shareBox').hidden = !!s.local; show('settings'); offline();
+    put({ setTitle: s.title, aloneText: host.web ? t.alonePhone : t.aloneText, aloneState: '', shareFail: '' }); $('shared').hidden = $('own').hidden = true; $('share').hidden = false; $('aloneBox').hidden = !!(info.single && !query.has('all')); $('shareBox').hidden = !!s.local; $('offline').hidden = !!s.site; show('settings'); offline();
   }
   function size(n) { return n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB'; }
   /** In the browser the first visit brings what is needed to go on without a network */

@@ -1,8 +1,30 @@
-/* In the pages of an app: Ctrl+N, or ten touches on the top of the page, show all the apps, to add or remove one. */
+/* In the pages of an app: Ctrl+N, or ten touches on the top of the page, show all the apps, to add or remove one. When there are
+   several, a small tab at the right edge leads back to them; a page may have its own button for it (id "apps"). */
 (function () {
   'use strict';
-  var me = document.currentScript.src; function all() { window.top.location.href = me.indexOf('/__app/web/') > 0 ? '/__app/settings?all' : new URL('./?all', me).href; }
+  var me = document.currentScript.src, pc = me.indexOf('/__app/web/') > 0; function all() { window.top.location.href = pc ? '/__app/settings?all' : new URL('./?all', me).href; }
   window.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'n') { e.preventDefault(); e.stopImmediatePropagation(); all(); } }, true);
   var at = [];
   window.addEventListener('pointerdown', function (e) { if (e.clientY > 90) { at = []; return; } var now = Date.now(); at = at.filter(function (t) { return now - t < 6000; }); at.push(now); if (at.length >= 10) { at = []; all(); } }, true);
+
+  if (window.top !== window) return;
+  var WORDS = { en: ['All the apps', 'Hide this button'], es: ['Todas las aplicaciones', 'Ocultar este botón'], de: ['Alle Apps', 'Diesen Knopf ausblenden'], it: ['Tutte le app', 'Nascondi questo pulsante'], pt: ['Todos os apps', 'Ocultar este botão'], fr: ['Toutes les applis', 'Masquer ce bouton'] };
+  function look() { try { return JSON.parse(localStorage.getItem('look')) || {}; } catch (e) { return {}; } }
+  /** How many apps there are: the program says it; the web app has them in its own memory */
+  function count() {
+    if (pc) return fetch('/__app/api/look').then(function (r) { return r.json(); });
+    return new Promise(function (ok) { var o = indexedDB.open('github-app'); o.onerror = function () { ok({}); }; o.onupgradeneeded = function () { o.transaction.abort(); }; o.onsuccess = function () { var d = o.result; try { var q = d.transaction('kv').objectStore('kv').get('apps'); q.onsuccess = function () { ok(Object.assign(look(), { apps: (q.result || []).length })); d.close(); }; q.onerror = function () { ok({}); d.close(); }; } catch (e) { ok({}); d.close(); } }; });
+  }
+  function hidden() { try { return sessionStorage.getItem('no-apps-tab'); } catch (e) { return ''; } }
+  var GRID = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>';
+  count().then(function (l) {
+    if (!(l.apps > 1)) return; var w = WORDS[l.lang] || WORDS.en, own = document.getElementById('apps');
+    if (own) { own.innerHTML = GRID; own.setAttribute('aria-label', w[0]); own.title = w[0]; own.hidden = false; own.onclick = all; return; }
+    if (hidden() || !document.body) return;
+    var box = document.createElement('div'), s = box.attachShadow({ mode: 'closed' }); box.style.cssText = 'all:initial;position:fixed;right:0;top:50%;z-index:2147483647';
+    s.innerHTML = '<style>div{position:relative;transform:translateY(-50%);display:flex;align-items:center;font:600 15px system-ui,sans-serif}button{font:inherit;border:0;margin:0;cursor:pointer;color:#fff;background:#1d2230}#tab{width:26px;height:64px;padding:0 0 0 3px;border-radius:12px 0 0 12px;opacity:.5}#tab:hover,#tab:focus-visible,#tab[aria-expanded=true]{opacity:1}nav{display:grid;background:#1d2230;border-radius:12px 0 0 12px;overflow:hidden}nav button{min-height:48px;padding:0 18px;text-align:left}nav button:hover,nav button:focus-visible{background:#39425c}nav button+button{border-top:1px solid #fff3;font-weight:400}[hidden]{display:none}button:focus-visible{outline:2px solid #9db4ff;outline-offset:-2px}</style><div><button id="tab" type="button" aria-expanded="false">' + GRID + '</button><nav hidden><button type="button"></button><button type="button"></button></nav></div>';
+    var tab = s.getElementById('tab'), nav = s.querySelector('nav'), two = nav.children; tab.setAttribute('aria-label', w[0]); two[0].textContent = w[0]; two[1].textContent = w[1];
+    tab.onclick = function () { nav.hidden = !nav.hidden; tab.setAttribute('aria-expanded', String(!nav.hidden)); if (!nav.hidden) two[0].focus(); }; two[0].onclick = all; two[1].onclick = function () { box.remove(); try { sessionStorage.setItem('no-apps-tab', '1'); } catch (e) { /* private window */ } };
+    window.addEventListener('pointerdown', function (e) { if (e.target !== box) { nav.hidden = true; tab.setAttribute('aria-expanded', 'false'); } }, true); box.id = 'apps-tab'; document.body.append(box);
+  }).catch(function () { /* the page goes on without it */ });
 })();

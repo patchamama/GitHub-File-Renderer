@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>App</title>
+<style>html, body { height: 100%; margin: 0; background: #14171c; } iframe { display: block; width: 100%; height: 100dvh; border: 0; }</style>
+</head>
+<body>
+<script src="core.js"></script>
+<script>
+  // A website that is already published, shown from its own address. In the web app its address is in the memory; in the program it is asked for
+  const id = new URLSearchParams(location.search).get('app')
+  ;(id ? Core.app(id).then((a) => a.conn) : fetch('/__app/api/look').then((r) => r.json())).then((c) => {
+    const f = document.createElement('iframe'); f.src = c.site; f.title = document.title = c.title; f.allow = 'autoplay; fullscreen; gamepad; clipboard-write; screen-wake-lock'; f.referrerPolicy = 'strict-origin-when-cross-origin'; document.body.prepend(f); f.focus()
+  })
+</script>
+<script src="keys.js"></script>
+</body>
+</html>
