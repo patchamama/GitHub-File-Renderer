@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three views</title>
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="../index.html"><img src="../icon.svg" alt="" width="36" height="36">Three views</a>
+  <button id="menu" type="button" aria-expanded="false" aria-controls="nav" data-t="menu"></button>
+  <nav id="nav"><ul><li><a href="../index.html" data-t="views"></a></li><li><a href="../gallery.html" data-t="gallery"></a></li><li><a href="../notes.html" data-t="notes"></a></li><li><a href="../games.html" data-t="games" aria-current="page"></a></li></ul></nav>
+  <select id="lang" data-label="language"><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select>
+</header>
+<main>
+  <h1 data-t="ttt"></h1>
+  <div class="play">
+    <div><p id="state" role="status"></p><div id="board" class="ttt"></div>
+      <div class="row"><button type="button" id="again" data-t="again"></button></div></div>
+    <aside><form id="settings"></form><p id="score"></p></aside>
+  </div>
+</main>
+<script src="../games/words.js"></script>
+<script src="tictactoe.js"></script>
+</body>
+</html>

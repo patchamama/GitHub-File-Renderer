@@ -90,6 +90,7 @@ public class MainActivity extends Activity {
 
     /** What the page may ask of the phone. The system asks the person before it puts an icon. */
     private class Phone {
+        @JavascriptInterface public String preset() { return getString(R.string.code); }
         @JavascriptInterface public String version() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return "0"; }
         }

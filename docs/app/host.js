@@ -2,7 +2,7 @@
    window.Phone (MainActivity.java) puts icons on the home screen and tells its version. */
 (function () {
   'use strict';
-  var HOME = new URL('./', location.href).href, RELEASE = 'https://api.github.com/repos/patchamama/GitHub-File-Renderer/releases/latest', phone = window.Phone, ready = navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () {
+  var HOME = new URL('./', location.href).href, RELEASE = 'https://api.github.com/repos/patchamama/GitHub-File-Renderer/releases/latest', phone = window.Phone, all = new URLSearchParams(location.search).has('all'), made = phone && phone.preset ? phone.preset() : '', apple = navigator.standalone !== undefined && !phone, ready = navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () {
     return navigator.serviceWorker.controller || new Promise(function (ok) { navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true }); setTimeout(ok, 3000); });
   });
   function path(p) { return p.split('/').map(encodeURIComponent).join('/'); }
@@ -15,10 +15,16 @@
   function picture(c) {
     return new Promise(function (ok) { var im = new Image(), k = document.createElement('canvas'); k.width = k.height = 192; im.onload = function () { try { k.getContext('2d').drawImage(im, 0, 0, 192, 192); ok(k.toDataURL('image/png').split(',')[1]); } catch (e) { ok(''); } }; im.onerror = function () { ok(''); }; im.src = icon(c) || HOME + 'icon-192.png'; });
   }
+  /** On an iPhone an icon of the home screen has a memory of its own, and begins at the address that was shown. The address takes
+      the app along, after the #: that part is never sent to any server */
+  function onHome(c) {
+    var w = Core.encode(free(c)), m = document.querySelector('link[rel=manifest]'); if (m) m.remove(); document.title = c.title; history.replaceState(null, '', '?app=' + c.id + '#' + w);
+    return picture(c).then(function (p) { var l = document.querySelector('link[rel=apple-touch-icon]'); if (p && l) l.href = 'data:image/png;base64,' + p; return { hint: true }; });
+  }
   window.AppConnection = {
     host: false, web: true,
-    apps: function () { return ready.then(Core.apps).then(function (l) { return { apps: l.map(function (c) { return { id: c.id, title: c.title, icon: icon(c) }; }) }; }); },
-    open: function (x) { return Core.open(x); },
+    apps: function () { return ready.then(Core.apps).then(function (l) { return { preset: !!made && !all, apps: l.map(function (c) { return { id: c.id, title: c.title, icon: icon(c) }; }) }; }); },
+    open: function (x) { return Core.open(made && !all && !/^app1\./.test(x.code || '') && !x.address ? { code: made, token: x.token || x.code } : x); },
     state: function (id) { return app(id).then(function (a) { var c = a.conn; return { title: c.title, home: home(c), ready: true, noProgram: c.program, repo: c.repo, ref: c.ref, path: c.path, private: c.private }; }); },
     code: function (id) { return app(id).then(function (a) { return { code: Core.encode(free(a.conn)) }; }); },
     forget: function (id) { return app(id).then(function (a) { return a.forget(); }); },
@@ -28,9 +34,9 @@
     repos: function (q) { return Core.repos(q).then(function (l) { return { repos: l }; }); }, tree: Core.tree,
     prefs: function () { return Promise.resolve({ version: phone ? phone.version() : '' }); },
     browse: function (url) { window.open(url, '_blank', 'noopener'); return Promise.resolve(); },
-    alone: function (id) { return app(id).then(function (a) { if (!phone) return { hint: true }; return picture(a.conn).then(function (p) { phone.pin(id, a.conn.title, p); return {}; }); }); }
+    alone: function (id) { return app(id).then(function (a) { if (apple) return onHome(a.conn); if (!phone) return { hint: true }; return picture(a.conn).then(function (p) { phone.pin(id, a.conn.title, p); return {}; }); }); }
   };
-  if (phone) window.AppConnection.update = function (go) {
+  if (phone && !made) window.AppConnection.update = function (go) {
     if (go) { window.open('https://github.com/patchamama/GitHub-File-Renderer/releases/latest/download/apps-android.apk', '_blank'); return Promise.resolve({}); }
     return fetch(RELEASE).then(function (r) { return r.json(); }, function () { throw Core.wrong(0); }).then(function (d) { var n = String(d.tag_name || '').replace(/^v/, ''), a = n.split('.'), b = phone.version().split('.'), d2 = 0; for (var i = 0; i < 3 && !d2; i++) d2 = (+a[i] || 0) - (+b[i] || 0); return { news: d2 > 0 ? { version: n } : null }; });
   };

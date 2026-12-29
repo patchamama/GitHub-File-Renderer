@@ -29,7 +29,7 @@ Scan a QR code, and it opens with its own name and icon. After the first time it
 - 📷 **Opens with a QR code.** It holds the address of the repository and a read-only key.
 - 📦 **Turns an app into its own program.** A copy that opens only that app, ready to give away. On phones, its own icon.
 - ✈️ **Works offline.** The first visit keeps what the app needs. New versions arrive when there is a network.
-- 📝 **Reads Markdown as GitHub does.** Contents, alerts, tables, task lists and colored code, with pictures and links that lead on to other pages.
+- 📝 **Reads Markdown as GitHub does, and more.** Contents, alerts, task lists, colored code, Mermaid diagrams, videos and questions that can be answered. The [manual](examples/markdown/README.md) shows it all ([español](examples/markdown/README.es.md), [Deutsch](examples/markdown/README.de.md)).
 - 🗂 **Serves any page properly.** An internal server instead of `file://`, so scripts, styles and data load. Python backends too, on computers.
 - 🎨 **Eight looks** (minimalist, iOS, Android, Mac OS X, Windows 95, Windows 2000, sketch, your own), light and dark, in six languages.
 - 🎒 **Portable and up to date.** Nothing to install, it fits on a USB stick, and it asks before updating itself.
@@ -57,6 +57,8 @@ The programs have no paid certificate. The first time, on Windows choose *More i
 | A page of your computer | *A page of this computer*, or drop the file on the program |
 
 In an app, **Ctrl+N**, or ten touches at the top of the screen, bring all the apps back.
+
+The [example website](examples/web) has three games to try it with, in English, Spanish and German: tic-tac-toe, chess against Stockfish and draughts with three sets of rules.
 
 ## Give your app to somebody
 
@@ -144,6 +146,7 @@ Unpack and open. All that is saved stays in the folder `Apps-data` beside the pr
 <summary><b>Signing the phone apps</b></summary>
 
 - **Android:** each release is signed with a new key, so a new version has to replace the old one by hand. To avoid it, add the secrets `ANDROID_KEYSTORE` (base64), `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` to the repository.
+- **For one repository only:** build `mobile/android` with `APP_TITLE`, `APP_ID` and `APP_CODE` (a code without its key), and the app asks only for the key.
 - **iPhone:** Apple installs only signed apps. `apps-ios-unsigned.ipa` is for people who sign it with their own account.
 
 </details>
@@ -159,6 +162,7 @@ npm install && npm run dev                 # the quick viewer
 npm run build                              # everything GitHub Pages serves, in docs/
 node scripts/sync-app.mjs                  # after changing desktop/web/, shared with the web app
 python tests/app.test.py                   # web app, online and offline (Playwright)
+python tests/examples.test.py              # rules of the games and the manual
 (cd desktop && go test ./...)              # program for computers
 bash desktop/scripts/release.sh 2.1.0      # its files, in desktop/release/
 ```
@@ -175,4 +179,4 @@ A tag `vX.Y.Z` builds and publishes the release for every system.
 
 ## License
 
-MIT
+MIT. The parts of others keep theirs: see `desktop/web/vendor/` and `examples/web/games/`. The chess example uses [Stockfish](https://github.com/niklasf/stockfish.js) (GPL-3.0), which runs as a separate program.

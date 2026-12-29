@@ -94,7 +94,7 @@
     return host.open(x).then(function (a) { $('code').value = $('token').value = $('address').value = ''; list = list.length ? list : [a]; return go(a.id, false); }).catch(function (e) { if (x.account) { show('tree'); $('treeState').textContent = why(e); } else ask(x, e); });
   }
   function ask(x, e) {
-    put({ askTitle: info.preset ? t.key : t.address, askLead: info.preset ? t.preset : '' }); $('whereRow').hidden = $('deployRow').hidden = !!info.preset; $('fail').textContent = e ? why(e) : ''; if (x && x.address) $('address').value = x.address; if (x && x.code) $('address').value = x.code; show('ask'); (info.preset || (e && e.code === 404) ? $('token') : $('address')).focus();
+    put({ askTitle: info.preset ? t.key : t.address, askLead: info.preset ? t.preset : '' }); $('whereRow').hidden = $('deployRow').hidden = !!info.preset; $('fail').textContent = e ? why(e) : ''; if (x && x.address) $('address').value = x.address; if (x && x.code) $('address').value = plain(x.code); show('ask'); (info.preset || (e && (e.code === 404 || e.code === 401)) ? $('token') : $('address')).focus();
   }
   $('goAsk').addEventListener('click', function () { ask(); });
   $('goLocal').addEventListener('click', function () { $('goLocal').disabled = true; host.pick().then(function (d) { if (d.path) return add({ local: d.path }); }).catch(function (e) { $('localText').textContent = why(e); }).then(function () { $('goLocal').disabled = false; }); });
@@ -144,6 +144,8 @@
   $('filter').addEventListener('input', pages);
   function pick(f) { return add({ code: word({ repo: shown.name, ref: shown.ref, path: f || '' }), account: $('account').value }); }
   $('whole').addEventListener('click', function () { pick(''); }); $('published').addEventListener('click', function () { add({ address: shown.name, deploy: true, account: $('account').value }); });
+  /** What a code without a key says, as an address that can be read */
+  function plain(w) { try { var c = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(w.slice(5).replace(/-/g, '+').replace(/_/g, '/')), function (x) { return x.charCodeAt(0); }))); return c.token ? w : 'https://github.com/' + c.repo + (c.ref ? '/tree/' + c.ref + (c.path ? '/' + c.path : '') : ''); } catch (e) { return w; } }
   function word(c) { return 'app1.' + btoa(String.fromCharCode.apply(null, new TextEncoder().encode(JSON.stringify(c)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 
   /* ---------- the camera ---------- */
@@ -230,8 +232,10 @@
   words();
   host.prefs().then(function (d) { about = d; if (d.prefs && (d.prefs.skin || d.prefs.lang || d.prefs.mode || d.prefs.browser || d.prefs.hide)) { prefs = d.prefs; LOOK.put(prefs); } words(); }).catch(function () { /* those of this browser */ }).then(host.apps).then(function (d) {
     list = d.apps; info = d; var last = 0; try { last = +localStorage.getItem('checked') || 0; } catch (e) { /* private window */ } if (Date.now() - last > 864e5) news(false);
-    if (linked()) { var w = linked(); history.replaceState(null, '', location.pathname); show('scanner'); $('code').value = w; $('codeGo').focus(); return; }
-    if (id && list.some(function (a) { return a.id === id; })) return look();
+    var known = id && list.some(function (a) { return a.id === id; });
+    if (linked() && !known && navigator.standalone && id) return add({ code: linked() });   // the first time from an icon of the home screen of an iPhone
+    if (linked() && !known) { var w = linked(); history.replaceState(null, '', location.pathname); show('scanner'); $('code').value = w; $('codeGo').focus(); return; }
+    if (known) return look();
     if (query.has('all')) return cards();
     if (d.single && !list.length) return add({ single: true });
     if ((d.preset || d.single) && list.length === 1) return go(list[0].id, false);

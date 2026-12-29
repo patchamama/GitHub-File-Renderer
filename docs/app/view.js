@@ -11,9 +11,39 @@
   function parts(text) {   // the data at the top of some pages is shown as a table, as GitHub does
     var m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text); if (!m) return [null, text]; return [m[1].split(/\r?\n/).map(function (l) { return /^([\w-]+):\s*(.*)$/.exec(l); }).filter(Boolean), text.slice(m[0].length)];
   }
+  /** Notes at the foot: [^1] in the text, [^1]: at the beginning of a line */
+  function notes(text) {
+    var found = {}, order = [], fence = false, body = text.split('\n').filter(function (l) { if (/^\s*(```|~~~)/.test(l)) fence = !fence; var m = !fence && /^\[\^([\w-]+)\]:\s+(.*)$/.exec(l); if (m) found[m[1]] = m[2]; return !m; }).join('\n'); if (!Object.keys(found).length) return text;
+    fence = false; body = body.split('\n').map(function (l) { if (/^\s*(```|~~~)/.test(l)) fence = !fence; return fence ? l : l.replace(/(`[^`]*`)|\[\^([\w-]+)\]/g, function (all, code, k) { if (code || !found[k]) return all; var n = order.indexOf(k); if (n < 0) n = order.push(k) - 1; return '<sup><a href="#fn-' + k + '" id="ref-' + k + '">' + (n + 1) + '</a></sup>'; }); }).join('\n');
+    return body + '\n\n---\n\n' + order.map(function (k, n) { return (n + 1) + '. <span id="fn-' + k + '"></span>' + found[k] + ' <a href="#ref-' + k + '">↩</a>'; }).join('\n');
+  }
+  function el(tag, cls, text) { var x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; }
+  /** A block of code of the kind quiz: "? question", "- [ ] wrong", "- [x] right" and "> why". On GitHub it is read as text */
+  function quiz(code) {
+    var box = el('div', 'quiz'), now = null;
+    code.split('\n').forEach(function (l) {
+      var m; if ((m = /^\?\s*(.+)/.exec(l))) { now = { set: el('fieldset'), good: 0, why: '' }; now.set.append(el('legend', '', m[1])); box.append(now.set); now.out = el('p', 'said'); now.out.setAttribute('role', 'status'); }
+      else if (now && (m = /^-\s*\[( |x)\]\s*(.+)/i.exec(l))) { (function (q, right) { var b = el('button', '', m[2]); b.type = 'button'; b.onclick = function () { b.className = right ? 'right' : 'wrong'; b.setAttribute('aria-pressed', 'true'); q.out.textContent = (right ? '✓ ' : '✗ ') + (right ? q.why : ''); if (right) q.set.querySelectorAll('button').forEach(function (x) { x.disabled = true; }); }; q.set.append(b); })(now, m[1] !== ' '); now.set.append(now.out); }
+      else if (now && (m = /^>\s*(.+)/.exec(l))) now.why = m[1];
+    });
+    return box;
+  }
+  /** A link to a video that stands alone becomes its picture; the player is asked for when it is pressed */
+  function video(a) {
+    var m = /^https:\/\/(?:www\.)?(?:youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{11})(?:[^\w-].*)?$/.exec(a.href), p = a.parentNode; if (!m || p.tagName !== 'P' || p.textContent.trim() !== a.textContent.trim() || p.children.length !== 1) return;
+    var b = el('button', 'tube'), im = el('img'), had = a.querySelector('img'), name = (had ? had.alt : a.textContent) || 'YouTube'; b.type = 'button'; im.src = 'https://i.ytimg.com/vi/' + m[1] + '/hqdefault.jpg'; im.alt = ''; b.append(im, el('i', '', '▶'), el('span', '', name));
+    b.onclick = function () { var f = el('iframe', 'tube'); f.src = 'https://www.youtube-nocookie.com/embed/' + m[1] + '?autoplay=1'; f.title = name; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.referrerPolicy = 'strict-origin-when-cross-origin'; b.replaceWith(f); }; p.replaceWith(b);
+  }
+  /** Diagrams: the library is large, so it is brought only to the pages that have one */
+  function diagrams(all) {
+    if (!all.length) return; var s = el('script'); s.src = 'vendor/mermaid.js'; s.onload = function () {
+      var dark = getComputedStyle(document.documentElement).colorScheme === 'dark'; window.mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: dark ? 'dark' : 'default' });
+      all.reduce(function (p, x, n) { return p.then(function () { return window.mermaid.render('diagram' + n, x.text); }).then(function (r) { x.box.innerHTML = r.svg; x.box.setAttribute('role', 'img'); }).catch(function (e) { x.box.className = 'bad'; x.box.textContent = 'Diagram: ' + e.message; var d = document.getElementById('ddiagram' + n); if (d) d.remove(); }); }, Promise.resolve());
+    }; document.head.append(s);
+  }
   function paint(text) {
-    var p = parts(text), used = {}, list = document.getElementById('list');
-    page.innerHTML = DOMPurify.sanitize(marked.parse(p[1], { gfm: true }), { ADD_ATTR: ['target', 'align', 'width', 'height'], FORBID_TAGS: ['style', 'form'] });
+    var p = parts(text), used = {}, list = document.getElementById('list'), drawn = []; p[1] = notes(p[1]);
+    page.innerHTML = DOMPurify.sanitize(marked.parse(p[1], { gfm: true }), { ADD_ATTR: ['open', 'target', 'align', 'width', 'height'], FORBID_TAGS: ['style', 'form'] });
     if (p[0] && p[0].length) { var tb = document.createElement('table'), a = tb.insertRow(), b = tb.insertRow(); p[0].forEach(function (x) { var h = document.createElement('th'); h.textContent = x[1]; a.append(h); b.insertCell().textContent = x[2].replace(/^["']|["']$/g, ''); }); page.prepend(tb); }
     page.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(function (h) {
       if (!h.id) h.id = slug(h.textContent, used); var l = document.createElement('a'); l.className = 'anchor'; l.href = '#' + h.id; l.setAttribute('aria-label', h.textContent);
@@ -21,8 +51,9 @@
     });
     document.getElementById('toc').hidden = list.children.length < 3;
     page.querySelectorAll('blockquote').forEach(function (b) { var f = b.querySelector('p'), m = f && /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i.exec(f.textContent); if (!m) return; var k = m[1].toLowerCase(), t = document.createElement('p'); f.innerHTML = f.innerHTML.replace(/^\s*\[![A-Z]+\]\s*(<br>)?/i, ''); t.className = 'mark'; t.textContent = ICON[k] + ' ' + k[0].toUpperCase() + k.slice(1); b.className = 'alert ' + k; b.prepend(t); });
+    page.querySelectorAll('p').forEach(function (x) { if (/^\[TOC\]$/i.test(x.textContent.trim())) { var c = el('ol', 'index'); [].forEach.call(list.children, function (i) { if (i.className !== 'H1') c.append(i.cloneNode(true)); }); x.replaceWith(c); } });
     page.querySelectorAll('pre code').forEach(function (c) {
-      var m = /language-([\w+#-]+)/.exec(c.className), n = m && m[1], h = window.hljs; try { if (h) c.innerHTML = n && h.getLanguage(n) ? h.highlight(c.textContent, { language: n }).value : n ? c.innerHTML : h.highlightAuto(c.textContent).value; } catch (e) { /* plain is good enough */ }
+      var m = /language-([\w+#-]+)/.exec(c.className), n = m && m[1], h = window.hljs; if (n === 'quiz') { c.parentNode.replaceWith(quiz(c.textContent)); return; } if (n === 'mermaid') { var x = el('div', 'diagram', '…'); drawn.push({ box: x, text: c.textContent }); c.parentNode.replaceWith(x); return; } try { if (h) c.innerHTML = n && h.getLanguage(n) ? h.highlight(c.textContent, { language: n }).value : n ? c.innerHTML : h.highlightAuto(c.textContent).value; } catch (e) { /* plain is good enough */ }
       var b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = '⧉'; b.setAttribute('aria-label', 'Copy'); b.onclick = function () { navigator.clipboard.writeText(c.textContent).then(function () { b.textContent = '✓'; setTimeout(function () { b.textContent = '⧉'; }, 1500); }); }; c.parentNode.append(b);
     });
     page.querySelectorAll('table').forEach(function (x) { var d = document.createElement('div'); d.className = 'wide'; x.replaceWith(d); d.append(x); });
@@ -34,6 +65,7 @@
       if (!u.href.startsWith(root)) { l.target = '_blank'; l.rel = 'noopener'; return; }
       var p = decodeURIComponent(u.href.slice(root.length).split(/[?#]/)[0]); l.href = /\.(md|markdown)$/i.test(p) ? here(p) + u.hash : !p || p.endsWith('/') ? here(p + 'README.md') : u.href;
     });
+    page.querySelectorAll('p > a').forEach(video); diagrams(drawn);
     var h1 = page.querySelector('h1'); document.title = h1 ? h1.textContent : file.replace(/^.*\//, '');
     if (location.hash) { var to = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (to) to.scrollIntoView(); }
   }

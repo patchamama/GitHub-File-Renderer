@@ -77,7 +77,7 @@ class Site(http.server.SimpleHTTPRequestHandler):
             return self.send_error(404)
         body = f.read_bytes()
         if name == "core.js":
-            body = body.replace(b"https://api.github.com", b"http://127.0.0.1:%d" % hub.server_port).replace(b"FRESH = 120000", b"FRESH = 0")
+            body = body.replace(b"https://api.github.com", b"http://127.0.0.1:%d" % hub.server_port).replace(b"https://raw.githubusercontent.com", b"http://127.0.0.1:%d/raw" % hub.server_port).replace(b"FRESH = 120000", b"FRESH = 0")
         self.send_response(200)
         self.send_header("Content-Type", {".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png"}.get(f.suffix, "application/octet-stream"))
         self.send_header("Content-Length", str(len(body)))
@@ -190,6 +190,58 @@ class App(unittest.TestCase):
         self.page.wait_for_function("document.getElementById('code').value")
         self.assertEqual([[], HOME], [asked, self.page.url])
         self.page.click("#codeGo")
+        self.page.wait_for_url("**/app/*/index.html")
+
+    def test_an_app_made_for_one_repository_asks_only_for_the_key(self):
+        code = "app1." + base64.urlsafe_b64encode(json.dumps({"repo": "me/play", "ref": "main"}).encode()).decode().rstrip("=")
+        page = self.context.new_page()
+        page.add_init_script("window.Phone = { preset: () => '%s', version: () => '1', pin() {} }" % code)
+        page.goto(HOME)
+        page.wait_for_selector("#ask:not([hidden])")
+        self.assertFalse(page.is_visible("#address"))
+        page.fill("#token", "good")
+        page.click("#askGo")
+        page.wait_for_url("**/app/*/index.html")
+        page.goto(HOME)   # from now on it opens by itself
+        page.wait_for_url("**/app/*/index.html")
+        page.keyboard.press("Control+n")
+        page.wait_for_selector("#goScan:visible")
+
+    def test_an_icon_of_an_iphone_brings_its_app_along(self):
+        self.page.close()
+        page = self.context.new_page()
+        page.add_init_script("Object.defineProperty(navigator, 'standalone', { value: false })")
+        page.goto(HOME)
+        page.click("#goAsk")
+        page.fill("#address", "me/play")
+        page.fill("#token", "good")
+        page.click("#askGo")
+        page.wait_for_url("**/app/*/index.html")
+        page.goto(HOME)
+        page.click(".gear")
+        page.click("#aloneLabel")
+        page.click("#alone")
+        page.wait_for_function("location.hash.startsWith('#app1.') && document.getElementById('aloneState').textContent")
+        there = page.url
+        fresh = self.browser.new_context()
+        icon = fresh.new_page()
+        icon.add_init_script("Object.defineProperty(navigator, 'standalone', { value: true })")
+        icon.goto(there)
+        icon.wait_for_url("**/app/*/index.html")
+        icon.goto(there)
+        icon.wait_for_url("**/app/*/index.html")
+        fresh.close()
+
+    def test_a_link_without_a_key_asks_for_it(self):
+        code = "app1." + base64.urlsafe_b64encode(json.dumps({"repo": "me/play", "ref": "main"}).encode()).decode().rstrip("=")
+        self.page.wait_for_selector("#home:not([hidden])")
+        self.page.goto(HOME + "#" + code)
+        self.page.wait_for_function("document.getElementById('code').value")
+        self.page.click("#codeGo")
+        self.page.wait_for_selector("#ask:not([hidden])")
+        self.assertEqual("https://github.com/me/play/tree/main", self.page.input_value("#address"))
+        self.page.fill("#token", "good")
+        self.page.click("#askGo")
         self.page.wait_for_url("**/app/*/index.html")
 
     def test_several_apps_live_side_by_side(self):

@@ -3,7 +3,8 @@ def key = System.getenv('ANDROID_KEYSTORE_FILE')
 android {
     namespace 'app'
     compileSdk 35
-    defaultConfig { applicationId 'io.github.patchamama.apps'; minSdk 26; targetSdk 35; versionCode((System.getenv('VERSION_CODE') ?: '1') as int); versionName(System.getenv('VERSION_NAME') ?: '1.0') }
+    // An app that opens one repository only: its name, its code (without a key, which the person types) and an id of its own
+    defaultConfig { applicationId(System.getenv('APP_ID') ?: 'io.github.patchamama.apps'); resValue 'string', 'title', System.getenv('APP_TITLE') ?: 'Apps'; resValue 'string', 'code', System.getenv('APP_CODE') ?: ''; minSdk 26; targetSdk 35; versionCode((System.getenv('VERSION_CODE') ?: '1') as int); versionName(System.getenv('VERSION_NAME') ?: '1.0') }
     signingConfigs { if (key) own { storeFile file(key); storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD'); keyAlias System.getenv('ANDROID_KEY_ALIAS'); keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD') } }
     buildTypes { release { signingConfig key ? signingConfigs.own : signingConfigs.debug } }
     lint { checkReleaseBuilds false }

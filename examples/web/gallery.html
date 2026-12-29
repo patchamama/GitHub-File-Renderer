@@ -3,23 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gallery</title>
+<title>Three views</title>
+<link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
   <a class="brand" href="index.html"><img src="icon.svg" alt="" width="36" height="36">Three views</a>
-  <button id="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
-  <nav id="nav"><ul><li><a href="index.html">Views</a></li><li><a href="gallery.html" aria-current="page">Gallery</a></li><li><a href="notes.html">Notes</a></li></ul></nav>
+  <button id="menu" type="button" aria-expanded="false" aria-controls="nav" data-t="menu"></button>
+  <nav id="nav"><ul><li><a href="index.html" data-t="views"></a></li><li><a href="gallery.html" data-t="gallery" aria-current="page"></a></li><li><a href="notes.html" data-t="notes"></a></li><li><a href="games.html" data-t="games"></a></li></ul></nav>
+  <select id="lang" data-label="language"><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select>
 </header>
 <main>
-  <h1>Gallery</h1>
+  <h1 data-t="gallery"></h1>
   <div class="grid">
-    <figure><img src="pictures/morning.svg" alt="Mountains in the morning"><figcaption>Morning</figcaption></figure>
-    <figure><img src="pictures/noon.svg" alt="Mountains at noon"><figcaption>Noon</figcaption></figure>
-    <figure><img src="pictures/evening.svg" alt="Mountains in the evening"><figcaption>Evening</figcaption></figure>
+    <figure><img src="pictures/morning.svg" alt=""><figcaption data-t="morning"></figcaption></figure>
+    <figure><img src="pictures/noon.svg" alt=""><figcaption data-t="noon"></figcaption></figure>
+    <figure><img src="pictures/evening.svg" alt=""><figcaption data-t="evening"></figcaption></figure>
   </div>
 </main>
-<script src="script.js"></script>
+<script src="games/words.js"></script>
 </body>
 </html>
