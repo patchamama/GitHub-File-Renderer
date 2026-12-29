@@ -7,4 +7,8 @@ const page = readFileSync(new URL('connect.html', from), 'utf8')
   .replace('<link rel="icon" href="icon.svg">', '<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">\n<meta name="theme-color" content="#5046e5"><meta name="apple-mobile-web-app-capable" content="yes">')
   .replace('<script src="words.js"></script>', '<script src="core.js"></script><script src="host.js"></script><script src="words.js"></script>')
 writeFileSync(new URL('index.html', to), page)
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')), worker = new URL('sw.js', to)
+// android: the last version that changed mobile/android, the only reason to ask for a new package
+writeFileSync(new URL('version.json', to), JSON.stringify({ version, android: '2.2.0' }) + '\n')
+writeFileSync(worker, readFileSync(worker, 'utf8').replace(/'shell-[^']*'/, `'shell-${version}'`))   // another version, another worker
 for (const f of ['connect.js', 'connect.css', 'look.js', 'words.js', 'keys.js', 'view.html', 'view.js', 'view.css', 'icon.svg', 'qr-read.js', 'qr-write.js', 'vendor/marked.js', 'vendor/purify.js', 'vendor/highlight.js', 'vendor/mermaid.js']) copyFileSync(new URL(f, from), new URL(f, to))

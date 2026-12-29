@@ -1,6 +1,6 @@
 /* Answers for the app: its own pages from the device, and everything under app/ from the repository it opens or from what is kept. */
 importScripts('core.js');
-const SHELL = 'shell-3', PAGES = ['./', 'index.html', 'connect.css', 'connect.js', 'look.js', 'words.js', 'core.js', 'host.js', 'keys.js', 'view.html', 'view.css', 'view.js', 'vendor/marked.js', 'vendor/purify.js', 'vendor/highlight.js', 'vendor/mermaid.js', 'qr-read.js', 'qr-write.js', 'icon.svg', 'icon-192.png', 'icon-512.png'], HOME = new URL('./', location).href;
+const SHELL = 'shell-2.2.1', PAGES = ['./', 'version.json', 'index.html', 'connect.css', 'connect.js', 'look.js', 'words.js', 'core.js', 'host.js', 'keys.js', 'view.html', 'view.css', 'view.js', 'vendor/marked.js', 'vendor/purify.js', 'vendor/highlight.js', 'vendor/mermaid.js', 'qr-read.js', 'qr-write.js', 'icon.svg', 'icon-192.png', 'icon-512.png'], HOME = new URL('./', location).href;
 self.addEventListener('install', (e) => e.waitUntil(caches.open(SHELL).then((c) => c.addAll(PAGES.map((p) => new Request(p, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((n) => n.startsWith('shell-') && n !== SHELL).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 
@@ -33,10 +33,7 @@ self.addEventListener('fetch', (e) => {
   const m = /^app\/([0-9a-f]{10})\/(.*)$/.exec(path);
   if (m) { e.respondWith(content(e.request, m[1], m[2])); e.waitUntil(Core.app(m[1]).then((a) => a && a.step()).catch(() => {})); return; }
   if (path === 'manifest.webmanifest') { e.respondWith(manifest(u.searchParams.get('app'))); return; }
-  // its own pages: the newest when there is a network, the kept ones when not
-  e.respondWith((async () => {
-    const cache = await caches.open(SHELL), had = await cache.match(HOME + path), fresh = fetch(e.request, { cache: 'no-cache' }).then((r) => { if (r.ok) cache.put(HOME + path, r.clone()); return r; });
-    if (!had) return fresh;
-    e.waitUntil(fresh.catch(() => {})); return had;
-  })());
+  // Its own pages are kept together, as one version. A new one is another sw.js: it brings all of them before it takes over.
+  if (u.search === '?new') return;   // the question whether there is one goes to the network
+  e.respondWith(caches.open(SHELL).then((c) => c.match(HOME + path)).then((had) => had || fetch(e.request)));
 });

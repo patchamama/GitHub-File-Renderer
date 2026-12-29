@@ -2,9 +2,17 @@
    window.Phone (MainActivity.java) puts icons on the home screen and tells its version. */
 (function () {
   'use strict';
-  var HOME = new URL('./', location.href).href, RELEASE = 'https://api.github.com/repos/patchamama/GitHub-File-Renderer/releases/latest', phone = window.Phone, all = new URLSearchParams(location.search).has('all'), made = phone && phone.preset ? phone.preset() : '', apple = navigator.standalone !== undefined && !phone, ready = navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () {
+  var HOME = new URL('./', location.href).href, phone = window.Phone, all = new URLSearchParams(location.search).has('all'), made = phone && phone.preset ? phone.preset() : '', apple = navigator.standalone !== undefined && !phone, ready = navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () {
     return navigator.serviceWorker.controller || new Promise(function (ok) { navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true }); setTimeout(ok, 3000); });
   });
+  function version(now) { return fetch('version.json' + (now ? '?new' : ''), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { return now === 'android' ? d.android : d.version; }).catch(function () { if (now) throw Core.wrong(0); return ''; }); }
+  function newer(a, b) { a = String(a).split('.'); b = String(b).split('.'); for (var i = 0; i < 3; i++) if ((+a[i] || 0) !== (+b[i] || 0)) return (+a[i] || 0) > (+b[i] || 0); return false; }
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', function () { var h = document.getElementById('home'); if (h && !h.hidden) location.reload(); });   // a new version came by itself
+  function renew() {   // brings every page of the new version, and begins again with them
+    return navigator.serviceWorker.getRegistration().then(function (r) {
+      if (!r) return; return r.update().then(function () { var w = r.installing || r.waiting; return !w || w.state === 'activated' ? null : new Promise(function (ok, no) { w.addEventListener('statechange', function () { if (w.state === 'activated') ok(); if (w.state === 'redundant') no(Core.wrong(0)); }); }); });
+    }).then(function () { location.reload(); return new Promise(function () { /* until it does */ }); });
+  }
   function path(p) { return p.split('/').map(encodeURIComponent).join('/'); }
   function icon(c) { return c.icon ? HOME + 'app/' + c.id + '/' + path(c.icon) : ''; }
   function home(c) { return /\.(md|markdown)$/i.test(c.entry) ? HOME + 'view.html?app=' + c.id + '&file=' + encodeURIComponent(c.entry) : HOME + 'app/' + c.id + '/' + path(c.entry); }
@@ -32,12 +40,16 @@
     keep: function (id, ids, tick) { return app(id).then(function (a) { return a.keep(ids, tick).then(function () { return ids ? a.drop() : null; }); }); },
     accounts: function (x) { return (x ? x.forget ? Core.signOut(x.forget) : Core.sign(x.token) : Promise.resolve()).then(Core.accounts).then(function (l) { return { accounts: l.map(function (a) { return { login: a.login }; }) }; }); },
     repos: function (q) { return Core.repos(q).then(function (l) { return { repos: l }; }); }, tree: Core.tree,
-    prefs: function () { return Promise.resolve({ version: phone ? phone.version() : '' }); },
+    prefs: function () { return ready.then(function () { return version(false); }).then(function (v) { return { version: v }; }); },
     browse: function (url) { window.open(url, '_blank', 'noopener'); return Promise.resolve(); },
     alone: function (id) { return app(id).then(function (a) { if (apple) return onHome(a.conn); if (!phone) return { hint: true }; return picture(a.conn).then(function (p) { phone.pin(id, a.conn.title, p); return {}; }); }); }
   };
-  if (phone && !made) window.AppConnection.update = function (go) {
-    if (go) { window.open('https://github.com/patchamama/GitHub-File-Renderer/releases/latest/download/apps-android.apk', '_blank'); return Promise.resolve({}); }
-    return fetch(RELEASE).then(function (r) { return r.json(); }, function () { throw Core.wrong(0); }).then(function (d) { var n = String(d.tag_name || '').replace(/^v/, ''), a = n.split('.'), b = phone.version().split('.'), d2 = 0; for (var i = 0; i < 3 && !d2; i++) d2 = (+a[i] || 0) - (+b[i] || 0); return { news: d2 > 0 ? { version: n } : null }; });
+  /** The pages of the app are renewed here. The Android program around them seldom changes, and is fetched from its page */
+  window.AppConnection.update = function (go) {
+    return Promise.all([version(true), version(false), version('android')]).then(function (v) {
+      if (newer(v[0], v[1])) return go ? renew() : { news: { version: v[0] } };
+      if (!phone || made || !newer(v[2], phone.version())) return { news: null };
+      if (!go) return { news: { version: v[2] } }; window.open('https://github.com/patchamama/GitHub-File-Renderer/releases/latest/download/apps-android.apk', '_blank'); return { news: null };
+    });
   };
 })();

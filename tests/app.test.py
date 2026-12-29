@@ -26,7 +26,7 @@ FILES = {
     "icon.svg": b"<svg xmlns='http://www.w3.org/2000/svg'/>", "packs/index.json.gz": gzip.compress(json.dumps(INDEX).encode()),
     "packs/aaaaaaaaaaaa.gz": gzip.compress(PACK), "packs/bbbbbbbbbbbb.gz": gzip.compress(b"xyz"),
 }
-asked, commit = [], ["1"]
+asked, commit, version = [], ["1"], [""]
 
 
 class Hub(http.server.BaseHTTPRequestHandler):
@@ -78,6 +78,10 @@ class Site(http.server.SimpleHTTPRequestHandler):
         body = f.read_bytes()
         if name == "core.js":
             body = body.replace(b"https://api.github.com", b"http://127.0.0.1:%d" % hub.server_port).replace(b"https://raw.githubusercontent.com", b"http://127.0.0.1:%d/raw" % hub.server_port).replace(b"FRESH = 120000", b"FRESH = 0")
+        if version[0] and name in ("sw.js", "version.json"):
+            body = re.sub(rb"(shell-|version\": *\")[\d.]+", lambda m: m[1] + version[0].encode(), body)
+        if version[0] and name == "words.js":
+            body = body.replace(b"Your apps", b"Renewed apps")
         self.send_response(200)
         self.send_header("Content-Type", {".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png"}.get(f.suffix, "application/octet-stream"))
         self.send_header("Content-Length", str(len(body)))
@@ -295,6 +299,30 @@ class App(unittest.TestCase):
         self.page.click("#ownGo")
         self.page.wait_for_selector("#qr svg")
         self.assertEqual([], self.errors)
+
+    def test_a_new_version_is_offered_and_taken(self):
+        self.page.wait_for_selector("#home:not([hidden])")
+        self.page.click("#prefsGo")
+        self.assertRegex(self.page.inner_text("#version"), r"Version \d+\.\d+\.\d+")
+        self.page.click("#check")
+        self.page.wait_for_selector("text=It is the latest version.")
+        version[0] = "99.0.0"
+        try:
+            self.page.click("#check")
+            self.page.wait_for_selector("#news:not([hidden])")
+            self.assertIn("99.0.0", self.page.inner_text("#newsText"))
+            self.page.click("#newsGo")
+            self.page.wait_for_function("window.WORDS && WORDS.en.home === 'Renewed apps'")
+            self.page.wait_for_selector("#home:not([hidden])")
+            self.page.click("#prefsGo")
+            self.assertEqual("Version 99.0.0", self.page.inner_text("#version"))
+            self.context.set_offline(True)   # and the new one is kept whole
+            self.page.reload()
+            self.page.wait_for_function("window.WORDS && WORDS.en.home === 'Renewed apps'")
+            self.page.wait_for_selector("#examples .card")
+        finally:
+            self.context.set_offline(False)
+            version[0] = ""
 
     def test_looks_and_languages(self):
         self.page.wait_for_selector("#examples .card")
