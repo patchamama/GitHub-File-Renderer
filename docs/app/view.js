@@ -13,8 +13,9 @@
   }
   /** Notes at the foot: [^1] in the text, [^1]: at the beginning of a line */
   function notes(text) {
-    var found = {}, order = [], fence = false, body = text.split('\n').filter(function (l) { if (/^\s*(```|~~~)/.test(l)) fence = !fence; var m = !fence && /^\[\^([\w-]+)\]:\s+(.*)$/.exec(l); if (m) found[m[1]] = m[2]; return !m; }).join('\n'); if (!Object.keys(found).length) return text;
-    fence = false; body = body.split('\n').map(function (l) { if (/^\s*(```|~~~)/.test(l)) fence = !fence; return fence ? l : l.replace(/(`[^`]*`)|\[\^([\w-]+)\]/g, function (all, code, k) { if (code || !found[k]) return all; var n = order.indexOf(k); if (n < 0) n = order.push(k) - 1; return '<sup><a href="#fn-' + k + '" id="ref-' + k + '">' + (n + 1) + '</a></sup>'; }); }).join('\n');
+    function step(l) { var m = /^\s*(`{3,}|~{3,})(.*)$/.exec(l); if (!m) return; if (!fence) fence = m[1]; else if (m[1][0] === fence[0] && m[1].length >= fence.length && !m[2].trim()) fence = ''; }   // a longer fence holds shorter ones
+    var found = {}, order = [], fence = '', body = text.split('\n').filter(function (l) { step(l); var m = !fence && /^\[\^([\w-]+)\]:\s+(.*)$/.exec(l); if (m) found[m[1]] = m[2]; return !m; }).join('\n'); if (!Object.keys(found).length) return text;
+    fence = ''; body = body.split('\n').map(function (l) { step(l); return fence ? l : l.replace(/(`[^`]*`)|\[\^([\w-]+)\]/g, function (all, code, k) { if (code || !found[k]) return all; var n = order.indexOf(k); if (n < 0) n = order.push(k) - 1; return '<sup><a href="#fn-' + k + '" id="ref-' + k + '">' + (n + 1) + '</a></sup>'; }); }).join('\n');
     return body + '\n\n---\n\n' + order.map(function (k, n) { return (n + 1) + '. <span id="fn-' + k + '"></span>' + found[k] + ' <a href="#ref-' + k + '">↩</a>'; }).join('\n');
   }
   function el(tag, cls, text) { var x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; }
