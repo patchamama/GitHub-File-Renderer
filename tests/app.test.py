@@ -459,6 +459,47 @@ class App(unittest.TestCase):
         code = self.page.evaluate("decodeURIComponent(jumps[0].split('url=')[1]).split('#')[1]")
         self.assertEqual("me/play", self.page.evaluate("(c) => Core.decode(c).repo", code))
 
+    def without_worker(self, how):
+        self.context.route("https://me.github.io/**", lambda r: r.fulfill(status=200 if r.request.url.rstrip("/").endswith(("/play", "/play/part")) else 404, headers={"Access-Control-Allow-Origin": "*", "Content-Type": "text/html"}, body="<title>Out there</title><h1>A site</h1>"))
+        self.context.add_init_script(how)
+        self.context.on("request", lambda r: self.sent.append(r.url) if r.method == "POST" else None)
+        self.page.goto(HOME)
+        self.page.wait_for_selector("#examples .card", state="attached")
+        self.assertGreater(self.page.locator("#examples .card").count(), 3)
+
+    def test_without_a_service_worker_what_is_published_opens(self):
+        for how in ("delete Navigator.prototype.serviceWorker", "ServiceWorkerContainer.prototype.register = () => Promise.reject(new DOMException('no', 'SecurityError'))"):
+            for address, opened in (("https://me.github.io/play/", "/play"), ("me.github.io/play/", "/play"), ("me/play", "/play"), ("me/play/tree/main/docs/part", "/play/part")):
+                with self.subTest(how=how[:12], address=address):
+                    self.context.close()
+                    self.context, self.sent = self.browser.new_context(locale="en-US"), []
+                    self.page = self.context.new_page()
+                    self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+                    self.without_worker(how)
+                    self.connect(address, "")
+                    self.page.wait_for_url("https://me.github.io" + opened)
+                    self.assertEqual("A site", self.page.inner_text("h1"))
+                    self.page.goto(HOME)
+                    self.page.wait_for_selector("#cards .card")
+                    self.assertEqual([[], []], [self.sent, self.errors])
+
+    def test_without_a_service_worker_it_says_what_cannot_be_opened(self):
+        self.sent = []
+        self.without_worker("delete Navigator.prototype.serviceWorker")
+        for address in ("me/other", "me/play/blob/main/docs/read.md"):
+            self.page.goto(HOME)
+            self.connect(address, "")
+            self.page.wait_for_function("document.querySelector('#fail').textContent")
+            self.assertIn("This browser cannot show the files", self.page.inner_text("#fail"))
+        self.assertEqual([[], []], [self.sent, self.errors])
+
+    def test_a_wrong_key_does_not_close_what_is_public(self):
+        self.context.route("**/raw/me/open/**", lambda r: r.fulfill(status=200 if r.request.url.endswith("index.html") else 404, headers={"Access-Control-Allow-Origin": "*"}, body="<h1>Open</h1>"))
+        self.context.route("**/repos/me/open**", lambda r: r.fulfill(status=204 if r.request.method == "OPTIONS" else 401 if "authorization" in r.request.headers else 200, headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*, Authorization"}, body='{"full_name":"me/open","default_branch":"main"}'))
+        self.assertEqual(["index.html", ""], self.page.evaluate("Core.open({ address: 'me/open', token: 'old' }).then((c) => [c.entry, c.token])"))
+        self.context.route("**/repos/me/closed**", lambda r: r.fulfill(status=401 if "authorization" in r.request.headers else 404, headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*, Authorization"}, body="{}"))
+        self.assertEqual(401, self.page.evaluate("Core.open({ address: 'me/closed', token: 'old' }).catch((e) => e.code)"))
+
     def test_an_android_browser_is_chosen_and_no_key_goes_before_the_hash(self):
         self.phone("Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36")
         self.assertFalse(self.page.is_visible("#jump"))
@@ -628,6 +669,7 @@ class App(unittest.TestCase):
 
     def test_addresses(self):
         self.assertEqual(["me/play", "app", "a b/c"], self.page.evaluate("(() => { const c = Core.address('https://github.com/me/play/tree/app/a%20b/c'); return [c.repo, c.ref, c.path]; })()"))
+        self.assertEqual(['https://me.github.io/play', 'me/play'], self.page.evaluate("[Core.address('me.github.io/play/').site, Core.address('github.com/me/play').repo]"))
         for bad in ("me", "http://example.com/a/b", "me/..", "me/play/tree/app/../../x"):
             self.assertEqual(400, self.page.evaluate("(a) => { try { Core.address(a); return 0; } catch (e) { return e.code; } }", bad), bad)
 

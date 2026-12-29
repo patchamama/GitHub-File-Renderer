@@ -123,7 +123,7 @@ spoken.push(() => rows.forEach((r) => r.name()))
 const follow = (target, type, f) => { target.addEventListener(type, f); off.push(() => target.removeEventListener(type, f)) }
 const xyz = (v) => [v.x, v.y, v.z]
 async function browserSensors() {
-  for (const [C, name, read] of [['Accelerometer', 'accelerometer', xyz], ['LinearAccelerationSensor', 'linear', xyz], ['GravitySensor', 'gravity', xyz], ['Gyroscope', 'gyroscope', xyz], ['Magnetometer', 'magnetometer', xyz], ['AmbientLightSensor', 'light', (s) => [s.illuminance]], ['AbsoluteOrientationSensor', 'turnNorth', (s) => s.quaternion], ['RelativeOrientationSensor', 'turn', (s) => s.quaternion]]) {
+  for (const [C, name, read] of [['Accelerometer', 'accelerometer', xyz], ['LinearAccelerationSensor', 'linear', xyz], ['GravitySensor', 'gravity', xyz], ['Gyroscope', 'gyroscope', xyz], ['Magnetometer', 'magnetometer', xyz], ['AmbientLightSensor', 'light', (s) => [s.illuminance]], ['AbsoluteOrientationSensor', 'turnNorth', (s) => s.quaternion], ['RelativeOrientationSensor', 'rotation', (s) => s.quaternion]]) {
     if (!window[C]) continue
     try {
       const s = new window[C]({ frequency: 5 }), key = 'web ' + C
@@ -138,7 +138,7 @@ async function browserSensors() {
     if (a?.x != null) line('free', 'linear', 'devicemotion', xyz(a), 'm/s²')
     if (r?.alpha != null) line('rate', 'gyroscope', 'devicemotion', [r.alpha, r.beta, r.gamma], '°/s')
   })
-  follow(window, 'deviceorientation', (e) => { if (e.alpha != null) line('turn', 'turn', 'deviceorientation', [e.alpha, e.beta, e.gamma], '°'); if (e.webkitCompassHeading != null) line('north', 'compass', 'webkitCompassHeading', [e.webkitCompassHeading], '°') })
+  follow(window, 'deviceorientation', (e) => { if (e.alpha != null) line('turn', 'rotation', 'deviceorientation', [e.alpha, e.beta, e.gamma], '°'); if (e.webkitCompassHeading != null) line('north', 'compass', 'webkitCompassHeading', [e.webkitCompassHeading], '°') })
   const b = await navigator.getBattery?.().catch(() => null)
   if (b) { const put = () => line('battery', 'battery', 'getBattery', [Math.round(b.level * 100) + ' %', say(b.charging ? 'charging' : 'notCharging')]); put(); follow(b, 'levelchange', put); follow(b, 'chargingchange', put) }
 }

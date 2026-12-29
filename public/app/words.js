@@ -162,6 +162,7 @@ window.WORDS = {
     local: "A page of this computer",
     localText: "HTML or Markdown, with everything beside it",
     found: "Found on this computer: {0}",
+    e501: "This browser cannot show the files of a repository, and this one has no published page. Open it in Safari or Chrome.",
     e0: "No connection. Check the network and try again."
   },
   es: {
@@ -326,6 +327,7 @@ window.WORDS = {
     local: "Una página de este equipo",
     localText: "HTML o Markdown, con todo lo que tenga al lado",
     found: "Encontrada en este equipo: {0}",
+    e501: "Este navegador no puede mostrar los archivos de un repositorio, y este no tiene una página publicada. Ábrelo en Safari o Chrome.",
     e0: "Sin conexión. Revisa la red e inténtalo de nuevo."
   },
   de: {
@@ -490,6 +492,7 @@ window.WORDS = {
     local: "Eine Seite dieses Computers",
     localText: "HTML oder Markdown, mit allem daneben",
     found: "Auf diesem Computer gefunden: {0}",
+    e501: "Dieser Browser kann die Dateien eines Repositorys nicht zeigen, und dieses hat keine veröffentlichte Seite. Öffne es in Safari oder Chrome.",
     e0: "Keine Verbindung. Prüfe das Netz und versuche es noch einmal."
   },
   it: {
@@ -654,6 +657,7 @@ window.WORDS = {
     local: "Una pagina di questo computer",
     localText: "HTML o Markdown, con tutto ciò che ha accanto",
     found: "Trovato su questo computer: {0}",
+    e501: "Questo browser non può mostrare i file di un repository, e questo non ha una pagina pubblicata. Aprilo in Safari o Chrome.",
     e0: "Nessuna connessione. Controlla la rete e riprova."
   },
   pt: {
@@ -818,6 +822,7 @@ window.WORDS = {
     local: "Uma página deste computador",
     localText: "HTML ou Markdown, com tudo o que está ao lado",
     found: "Encontrada neste computador: {0}",
+    e501: "Este navegador não consegue mostrar os ficheiros de um repositório, e este não tem uma página publicada. Abra-o no Safari ou no Chrome.",
     e0: "Sem ligação. Verifique a rede e tente de novo."
   },
   fr: {
@@ -982,6 +987,7 @@ window.WORDS = {
     local: "Une page de cet ordinateur",
     localText: "HTML ou Markdown, avec tout ce qui l'accompagne",
     found: "Trouvé sur cet ordinateur : {0}",
+    e501: "Ce navigateur ne peut pas afficher les fichiers d'un dépôt, et celui-ci n'a pas de page publiée. Ouvrez-le dans Safari ou Chrome.",
     e0: "Pas de connexion. Vérifiez le réseau et réessayez."
   }
 };

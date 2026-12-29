@@ -92,7 +92,7 @@ An app can also use the parts of the device with the standard functions of the w
 
 ¹ An iPhone gives its movement only after a touch. The app asks for it when an older page does not. ² With Chromium, Chrome, Edge or another browser of that family; not with Firefox. ³ Lent by the program, because the browser inside Android apps has none: choosing a device, connecting, reading, writing and notifications. ⁴ Apple does not give it to web pages. The free browser [Bluefy](https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055) has Bluetooth for them: open a published page there, such as [this one](https://patchamama.github.io/GitHub-File-Renderer/examples/web/devices.html). ⁵ Those that the phone has.
 
-On a phone, *Open with* in the settings chooses the browser. On an iPhone the app offers Bluefy, and goes there by itself from the first time that it did open; the system may ask before it changes. No page can find out whether Bluefy is installed. Each browser keeps its own apps and keys.
+On a phone, *Open with* in the settings chooses the browser. On an iPhone the app offers Bluefy, and goes there by itself from the first time that it did open; the system may ask before it changes. No page can find out whether Bluefy is installed. Bluefy has no service worker, so there the app opens websites and what a repository has published with GitHub Pages, from their own address; the files of a repository without a published page need Safari or another browser. Each browser keeps its own apps and keys.
 
 The example [*Devices*](examples/web/devices.html) tries them all.
 

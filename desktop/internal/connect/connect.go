@@ -61,9 +61,14 @@ func (t To) Check() error {
 	return nil
 }
 
+var bare = regexp.MustCompile(`(?i)^[a-z0-9-]+(\.[a-z0-9-]+)+(/|$)`)
+
 // Address reads what a person pastes: owner/name, or an address of github.com with its branch and path.
 func Address(s string) (To, error) {
 	s = strings.TrimSpace(s)
+	if bare.MatchString(s) { // an address without its beginning: no owner has a dot in the name
+		s = "https://" + s
+	}
 	if u, err := url.Parse(s); err == nil && strings.HasPrefix(u.Scheme, "http") && !strings.EqualFold(strings.TrimPrefix(strings.ToLower(u.Host), "www."), "github.com") {
 		t := To{Site: s}
 		return t, t.Check()

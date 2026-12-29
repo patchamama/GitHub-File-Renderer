@@ -29,7 +29,7 @@
   }
   /* ---------- addresses and codes ---------- */
   function address(s) {
-    s = String(s || '').trim().replace(/\/$/, '');
+    s = String(s || '').trim().replace(/\/$/, ''); if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(s)) s = 'https://' + s;   // an address without its beginning: no owner has a dot in the name
     if (/^https?:\/\//.test(s) && !/^https?:\/\/(www\.)?github\.com(\/|$)/.test(s)) return check({ site: s });
     if (/^https?:\/\//.test(s)) { var u = new URL(s); if (!/^(www\.)?github\.com$/.test(u.hostname)) throw wrong(400); s = decodeURIComponent(u.pathname).replace(/^\/|\/$/g, ''); }
     var p = s.split('/'), c = { repo: p[0] + '/' + String(p[1] || '').replace(/\.git$/, ''), ref: '', path: '', token: '' };
@@ -82,7 +82,17 @@
       var n = /<title[^>]*>([^<]{1,80})<\/title>/i.exec(t), l = /<link\b[^>]*\brel=["']?(?:shortcut )?icon["']?[^>]*>/i.exec(t), h = l && /\bhref=(?:"([^"]+)"|'([^']+)')/i.exec(l[0]); if (n && !named) c.title = c.short = n[1].trim(); if (h) { h = h[1] || h[2]; c.icon = /^data:image\//.test(h) ? h.length < 8000 ? h : '' : new URL(h, c.site).href; }
     }, function (e) { if (e.code) throw e; }).then(function () { return c; });
   }
+  /** Where GitHub Pages shows the same thing, for browsers that cannot be given the files of a repository */
+  function twin(c) {
+    var o = c.repo.split('/'), base = 'https://' + o[0].toLowerCase() + '.github.io/' + (o[1].toLowerCase() === o[0].toLowerCase() + '.github.io' ? '' : o[1] + '/'), p = c.path.replace(/^\/|\/$/g, '');
+    var places = /\.(md|markdown)$/i.test(p) ? [] : [p, p.replace(/^(docs|dist|public)(\/|$)/, '')].filter(function (x, i, l) { return l.indexOf(x) === i; });
+    return places.reduce(function (q, x) { return q.catch(function (e) { if (e.code === 0) throw e; var u = base + escape(x) + (x && !/\.[A-Za-z0-9]+$/.test(x) ? '/' : ''); return fetch(u, { credentials: 'omit' }).catch(function () { throw wrong(0); }).then(function (r) { if (!r.ok) throw wrong(501); return u; }); }); }, Promise.reject(wrong(501)));
+  }
+  /** What everybody can see needs no key: one that is wrong or has expired is left out */
   function open(what) {
+    return begin(what).catch(function (e) { if (e.code !== 401 || !what.token || what.code) throw e; return begin(Object.assign({}, what, { token: '' })).catch(function () { throw e; }); });
+  }
+  function begin(what) {
     var c; return Promise.resolve().then(function () {
       var word = String(what.code || '').trim();
       c = /^app1\./.test(word) ? decode(word) : address(what.address || word);
@@ -246,5 +256,5 @@
   function step() { var n = 0; return running || keep(null, function () { n++; }, function () { return n >= 2; }); }
   return { conn: c, file: file, groups: groups, keep: keep, drop: drop, step: step, forget: forget };
   }
-  root.Core = { memo: function (k, v) { return v === undefined ? get(k) : set(k, v); }, accounts: accounts, sign: sign, signOut: signOut, lend: lend, repos: repos, tree: look, open: open, apps: apps, app: app, encode: encode, decode: decode, address: address, kind: kind, wrong: wrong };
+  root.Core = { memo: function (k, v) { return v === undefined ? get(k) : set(k, v); }, accounts: accounts, sign: sign, signOut: signOut, lend: lend, repos: repos, tree: look, open: open, twin: twin, apps: apps, app: app, encode: encode, decode: decode, address: address, kind: kind, wrong: wrong };
 })(self);

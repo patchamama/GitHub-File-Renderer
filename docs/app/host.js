@@ -2,16 +2,19 @@
    window.Phone (MainActivity.java) puts icons on the home screen and tells its version. */
 (function () {
   'use strict';
-  var HOME = new URL('./', location.href).href, phone = window.Phone, all = new URLSearchParams(location.search).has('all'), made = phone && phone.preset ? phone.preset() : '', apple = navigator.standalone !== undefined && !phone, ready = navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () {
-    return navigator.serviceWorker.controller || new Promise(function (ok) { navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true }); setTimeout(ok, 3000); });
-  });
+  var HOME = new URL('./', location.href).href, phone = window.Phone, all = new URLSearchParams(location.search).has('all'), made = phone && phone.preset ? phone.preset() : '', apple = navigator.standalone !== undefined && !phone, worker = navigator.serviceWorker, serves = true;
+  /** Some browsers, like Bluefy on an iPhone, have no service worker, or refuse it. Then nobody can answer for the files of a
+      repository, and only what is published at an address of its own is opened */
+  var ready = (worker ? worker.register('sw.js').then(function () { return worker.ready; }).then(function () {
+    return worker.controller || new Promise(function (ok) { worker.addEventListener('controllerchange', ok, { once: true }); setTimeout(ok, 3000); });
+  }) : Promise.reject()).catch(function () { serves = false; });
   function version(now) { return fetch('version.json' + (now && now !== 'all' ? '?new' : ''), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { return now === 'android' ? d.android : now === 'all' ? d : d.version; }).catch(function () { if (now && now !== 'all') throw Core.wrong(0); return ''; }); }
   function newer(a, b) { a = String(a).split('.'); b = String(b).split('.'); for (var i = 0; i < 3; i++) if ((+a[i] || 0) !== (+b[i] || 0)) return (+a[i] || 0) > (+b[i] || 0); return false; }
   var began = version('all').then(function (d) { return d.version; });
-  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', function () { Promise.all([began, version('all')]).then(function (v) { var h = document.getElementById('home'); if (v[1].version !== v[0] && h && !h.hidden) location.reload(); }); });   // it was renewed without asking, as was chosen
+  if (worker && worker.controller) worker.addEventListener('controllerchange', function () { Promise.all([began, version('all')]).then(function (v) { var h = document.getElementById('home'); if (v[1].version !== v[0] && h && !h.hidden) location.reload(); }); });   // it was renewed without asking, as was chosen
   /** Brings the newest worker, and tells it to take all the pages of its version; then everything begins again with them */
   function renew() {
-    return navigator.serviceWorker.getRegistration().then(function (r) {
+    return (serves ? worker.getRegistration() : Promise.resolve()).then(function (r) {
       if (!r) return null; return r.update().then(function () { var w = r.installing || r.waiting; return !w || w.state === 'activated' ? null : new Promise(function (ok, no) { w.addEventListener('statechange', function () { if (w.state === 'activated') ok(); if (w.state === 'redundant') no(Core.wrong(0)); }); }); }).then(function () {
         return new Promise(function (ok, no) { var c = new MessageChannel(); c.port1.onmessage = function (e) { if (e.data === 'taken') ok(); else no(Core.wrong(0)); }; r.active.postMessage('take', [c.port2]); });
       });
@@ -19,8 +22,12 @@
   }
   function path(p) { return p.split('/').map(encodeURIComponent).join('/'); }
   function icon(c) { if (c.site) return c.icon; return c.icon ? HOME + 'app/' + c.id + '/' + path(c.icon) : ''; }
-  function home(c) { return c.site ? HOME + 'frame.html?app=' + c.id : /\.(md|markdown)$/i.test(c.entry) ? HOME + 'view.html?app=' + c.id + '&file=' + encodeURIComponent(c.entry) : HOME + 'app/' + c.id + '/' + path(c.entry); }
+  function home(c) { return c.site && !serves && !c.lends ? c.site : c.site ? HOME + 'frame.html?app=' + c.id : /\.(md|markdown)$/i.test(c.entry) ? HOME + 'view.html?app=' + c.id + '&file=' + encodeURIComponent(c.entry) : HOME + 'app/' + c.id + '/' + path(c.entry); }
   function app(id) { return ready.then(function () { return Core.app(id); }).then(function (a) { if (!a) throw Core.wrong(404); return a; }); }
+  /** Without a service worker: the published page of what was asked for */
+  function outside(x) {
+    return Promise.resolve().then(function () { var w = String(x.code || x.address || '').trim(), c = /^app1\./.test(w) ? Core.decode(w) : Core.address(w); return c.site ? x : Core.twin(c).then(function (site) { return { address: site, title: x.title }; }); }).then(Core.open);
+  }
   /** A key can be given away when it was made for that: not the one of an account */
   function free(c) { if ((c.account && c.private) || /^gh[a-z]_/.test(c.token)) throw Core.wrong(409); return c; }
   /** The picture of an app as PNG, for its icon on the home screen */
@@ -36,7 +43,7 @@
   window.AppConnection = {
     host: false, web: true,
     apps: function () { return ready.then(Core.apps).then(function (l) { return { preset: !!made && !all, apps: l.map(function (c) { return { id: c.id, title: c.title, icon: icon(c), from: c.site || [c.repo, c.ref, c.path].join('|'), lends: !!c.lends }; }) }; }); },
-    open: function (x) { return Core.open(made && !all && !/^app1\./.test(x.code || '') && !x.address ? { code: made, token: x.token || x.code } : x); },
+    open: function (x) { return ready.then(function () { x = made && !all && !/^app1\./.test(x.code || '') && !x.address ? { code: made, token: x.token || x.code } : x; return serves ? Core.open(x) : outside(x); }); },
     state: function (id) { return app(id).then(function (a) { var c = a.conn; return { title: c.title, home: home(c), ready: true, noProgram: c.program, repo: c.repo, ref: c.ref, path: c.path, private: c.private, site: !!c.site }; }); },
     code: function (id) { return app(id).then(function (a) { return { code: Core.encode(free(a.conn)) }; }); },
     forget: function (id) { return app(id).then(function (a) { return a.forget(); }); },
