@@ -68,8 +68,10 @@
       var word = String(what.code || '').trim();
       c = /^app1\./.test(word) ? decode(word) : address(what.address || word);
       if (what.token) c.token = String(what.token).trim();
+      return !c.token && what.account ? accounts().then(function (l) { l.forEach(function (a) { if (a.login === what.account) { c.token = a.token; c.account = a.login; } }); }) : null;
+    }).then(function () {
       if (what.deploy) return published(c);
-      return c.ref ? null : ask(c, API + '/repos/' + c.repo, 'application/vnd.github+json').then(function (r) { return r.json(); }).then(function (r) { c.ref = r.default_branch; });
+      return c.ref && !c.account ? null : ask(c, API + '/repos/' + c.repo, 'application/vnd.github+json').then(function (r) { return r.json(); }).then(function (r) { c.ref = c.ref || r.default_branch; c.private = r.private; });
     }).then(function () {
       var dir = c.path.replace(/^\/|\/$/g, ''), entry = '';
       if (/\.[A-Za-z0-9]+$/.test(dir)) { entry = dir.replace(/^.*\//, ''); dir = dir.replace(/\/?[^/]*$/, ''); }
@@ -82,6 +84,18 @@
     }).then(function () { return name(c); }).then(function (id) { c.id = id; delete live[id]; return apps(); }).then(function (l) {
       var i = l.findIndex(function (x) { return x.id === c.id; }); if (i < 0) l.push(c); else l[i] = c; return set('apps', l);
     }).then(function () { if (root.navigator.storage && root.navigator.storage.persist) root.navigator.storage.persist().catch(function () { /* the browser decides */ }); return c; });
+  }
+  /* ---------- accounts: whose repositories the person looks at ---------- */
+  function accounts() { return get('accounts').then(function (l) { return l || []; }); }
+  function sign(token) { var c = { token: String(token).trim() }; return ask(c, API + '/user', 'application/vnd.github+json').then(function (r) { return r.json(); }).then(function (u) { return accounts().then(function (l) { l = l.filter(function (a) { return a.login !== u.login; }); l.push({ login: u.login, token: c.token }); return set('accounts', l); }); }); }
+  function signOut(login) { return accounts().then(function (l) { return set('accounts', l.filter(function (a) { return a.login !== login; })); }); }
+  function as(login, url) { return accounts().then(function (l) { return ask(l.filter(function (a) { return a.login === login; })[0] || {}, API + url, 'application/vnd.github+json'); }).then(function (r) { return r.json(); }); }
+  function repos(q) {
+    if (q.all) return (/^[\w-]+\/[\w.-]+$/.test(q.q) ? as(q.account, '/repos/' + q.q).then(function (r) { return [r]; }) : Promise.reject()).catch(function () { return as(q.account, '/search/repositories?per_page=50&q=' + encodeURIComponent(q.q.replace('/', ' ') + ' in:name')).then(function (d) { return d.items; }); });
+    var all = []; return (function next(n) { return as(q.account, '/user/repos?per_page=100&sort=pushed&page=' + n).then(function (l) { all = all.concat(l); return l.length === 100 && n < 10 ? next(n + 1) : all; }); })(1);
+  }
+  function look(q) {
+    return as(q.account, '/repos/' + q.repo).then(function (r) { return as(q.account, '/repos/' + r.full_name + '/git/trees/' + encodeURIComponent(r.default_branch) + '?recursive=1').catch(function (e) { if (e.code === 409) return { tree: [] }; throw e; }).then(function (t) { return { repo: r, short: t.truncated, files: t.tree.filter(function (e) { return e.type === 'blob' && /\.(html?|md|markdown)$/i.test(e.path); }).slice(0, 5000).map(function (e) { return e.path; }) }; }); });
   }
   var live = {};
   function app(id) { return apps().then(function (l) { var c = l.filter(function (x) { return x.id === id; })[0]; if (!c) return null; if (!live[id] || live[id].conn.token !== c.token) live[id] = App(c); return live[id]; }); }
@@ -201,5 +215,5 @@
   function step() { var n = 0; return running || keep(null, function () { n++; }, function () { return n >= 2; }); }
   return { conn: c, file: file, groups: groups, keep: keep, drop: drop, step: step, forget: forget };
   }
-  root.Core = { open: open, apps: apps, app: app, encode: encode, decode: decode, address: address, kind: kind, wrong: wrong };
+  root.Core = { accounts: accounts, sign: sign, signOut: signOut, repos: repos, tree: look, open: open, apps: apps, app: app, encode: encode, decode: decode, address: address, kind: kind, wrong: wrong };
 })(self);

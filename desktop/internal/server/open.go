@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"html"
 	"io"
 	"net/http"
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github-file-renderer/internal/backend"
@@ -72,6 +74,15 @@ func published(ctx context.Context, c *github.Client, t *connect.To) error {
 	return &github.Error{Code: 410, Text: "nothing published"}
 }
 
+var titled = regexp.MustCompile(`(?is)<title[^>]*>([^<]{1,80})</title>`)
+
+func heading(b []byte) string {
+	if m := titled.FindSubmatch(b[:min(len(b), 1<<16)]); m != nil {
+		return strings.Join(strings.Fields(html.UnescapeString(string(m[1]))), " ")
+	}
+	return ""
+}
+
 // Show opens a repository in place of what was there. With test only it says whether it could.
 func (s *Server) Show(ctx context.Context, t connect.To) error {
 	if err := t.Check(); err != nil {
@@ -84,7 +95,13 @@ func (s *Server) Show(ctx context.Context, t connect.To) error {
 			return err
 		}
 	}
-	c := &github.Client{Token: token, Clock: s.saw, Cache: filepath.Join(Folder(s.App.ID), "files")}
+	if token == "" && t.Account != "" && s.Hub != nil {
+		var err error
+		if token, err = s.Hub.token(ctx, t.Account); err != nil {
+			return err
+		}
+	}
+	c := &github.Client{Token: token, Local: t.Local, Clock: s.saw, Cache: filepath.Join(Folder(s.App.ID), "files")}
 	if t.Deploy {
 		if err := published(ctx, c, &t); err != nil {
 			return err
@@ -95,7 +112,11 @@ func (s *Server) Show(ctx context.Context, t connect.To) error {
 		if err != nil {
 			return err
 		}
-		t.Ref = r.Branch
+		t.Ref, t.Private = r.Branch, r.Private
+	} else if token != "" && !t.Private {
+		if r, err := c.Repo(ctx, t.Repo); err == nil {
+			t.Private = r.Private
+		}
 	}
 	o := opened{to: t, dir: strings.Trim(path.Clean("/"+t.Path), "/")}
 	entry := ""
@@ -143,6 +164,11 @@ func (s *Server) Show(ctx context.Context, t connect.To) error {
 			return err
 		}
 		o.packs = &packs.Store{Index: x, Dir: filepath.Join(connect.Folder(s.App.ID), "packs"), At: path.Dir(path.Join(o.dir, m.Packs)), Get: func(ctx context.Context, p string) ([]byte, error) { return c.Fetch(ctx, t.Repo, t.Ref, p) }}
+	}
+	if m.Title == "" && t.Local != "" && entry != "" && isPage(entry) {
+		if b, err := c.File(ctx, t.Repo, t.Ref, entry); err == nil {
+			m.Title = heading(b)
+		}
 	}
 	if m.Title == "" {
 		m.Title = t.Repo[strings.Index(t.Repo, "/")+1:]

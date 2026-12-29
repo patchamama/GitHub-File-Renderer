@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github-file-renderer/internal/self"
 	"html"
 	"log"
 	"os"
@@ -32,6 +33,8 @@ func main() {
 		if !config.Name(app.ID) {
 			err = errors.New("profile: use small letters, digits and hyphens")
 		}
+	case err == nil && app.Open != "": // a copy of the program for one app
+		s.Hub = &server.Hub{Window: s, Single: app.Open}
 	case err == nil && !app.Bundled && app.Token == "" && app.Ask: // its repository is known, the key is not
 		s.Hub = &server.Hub{Window: s, Preset: connect.To{Repo: app.Repo, Ref: app.Ref, Path: app.Entry}}
 	}
@@ -39,7 +42,8 @@ func main() {
 		tell("Error", err.Error())
 		os.Exit(1)
 	}
-	s.App = app
+	s.App, s.Resume = app, os.Getenv(self.Resume)
+	go self.Clean()
 	if s.Expired() {
 		os.RemoveAll(filepath.Join(server.Folder(app.ID), "files"))
 		tell(app.Title, "This app has expired. / Esta aplicación ha caducado. / Diese App ist abgelaufen.")
@@ -53,6 +57,15 @@ func main() {
 	if s.Hub != nil && err == nil {
 		defer s.Hub.Close()
 		at = s.Hub.First(at)
+		if flag.NArg() == 1 && s.Hub.Single == "" { // a page or a folder dropped on the program, or "Open with"
+			if to, bad := connect.Local(flag.Arg(0)); bad != nil {
+				log.Println(bad)
+			} else if own, bad := s.Hub.Open(to); bad != nil {
+				log.Println(bad)
+			} else {
+				at = own
+			}
+		}
 	}
 	if *quiet {
 		fmt.Println(at)
@@ -61,7 +74,17 @@ func main() {
 		}
 		return
 	}
-	own, failed := window.Open(at, filepath.Join(server.Folder(app.ID), "window"), "")
+	where, prefer := filepath.Join(server.Folder(app.ID), "window"), ""
+	if s.Hub != nil {
+		prefer = s.Hub.Settings().Browser
+	}
+	if s.Resume != "" && err == nil && window.Running(where) { // after an update the window is there already
+		for window.Running(where) {
+			time.Sleep(2 * time.Second)
+		}
+		return
+	}
+	own, failed := window.Open(at, where, prefer)
 	if failed != nil {
 		log.Println(failed)
 	}

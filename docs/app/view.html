@@ -1,14 +1,18 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>App</title><link rel="icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest">
-<style>:root { color-scheme: light dark; } body { max-width: 46rem; margin: 0 auto; padding: 24px 18px 60px; font: 17px/1.6 system-ui, sans-serif; } img { max-width: 100%; } pre { overflow: auto; padding: 12px; border-radius: 8px; background: #8882; } table { border-collapse: collapse; display: block; overflow: auto; } td, th { border: 1px solid #8886; padding: 5px 9px; }</style></head>
-<body><main id="page"></main><script src="core.js"></script><script src="marked.js"></script><script src="purify.js"></script>
-<script>
-  // A Markdown file of the repository: the pictures and the pages it links are found where they are
-  const query = new URLSearchParams(location.search), id = query.get('app'), file = query.get('file') || '', here = new URL('app/' + id + '/' + file.split('/').map(encodeURIComponent).join('/'), location.href);
-  Core.app(id).then((a) => a.file(file)).then((r) => r.text()).then((text) => {
-    const m = window.marked, page = document.getElementById('page'); page.innerHTML = DOMPurify.sanitize((m.parse || m.marked)(text));
-    page.querySelectorAll('img[src]').forEach((i) => { i.src = new URL(i.getAttribute('src'), here).href; });
-    page.querySelectorAll('a[href]').forEach((a) => { const h = a.getAttribute('href'); if (h.startsWith('#')) return; const u = new URL(h, here), base = new URL('app/' + id + '/', location.href).href; a.href = u.href.startsWith(base) && /\.(md|markdown|txt)$/i.test(u.pathname) ? 'view.html?app=' + id + '&file=' + u.href.slice(base.length) : u.href; if (!u.href.startsWith(base)) a.rel = 'noopener'; });
-    const h = page.querySelector('h1'); if (h) document.title = h.textContent;
-  }).catch(() => { document.getElementById('page').textContent = 'Not found'; });
-</script></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Markdown</title>
+<link rel="stylesheet" href="view.css">
+</head>
+<body>
+<nav id="top" aria-label="Pages"><button id="back" type="button" aria-label="Back">←</button><span id="path"></span><details id="toc" hidden><summary aria-label="Contents">☰</summary><ol id="list"></ol></details></nav>
+<main id="page" class="md"></main>
+<script src="vendor/marked.js"></script>
+<script src="vendor/purify.js"></script>
+<script src="vendor/highlight.js"></script>
+<script src="view.js"></script>
+<script src="keys.js"></script>
+</body>
+</html>

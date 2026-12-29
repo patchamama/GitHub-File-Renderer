@@ -32,6 +32,7 @@ type App struct {
 	Browse  bool   `json:"browse"`            // may the person walk through the folders and open other repositories?
 	Lang    string `json:"lang,omitempty"`    // en, es, de; empty follows the system
 	Expires string `json:"expires,omitempty"` // YYYY-MM-DD, the last day it works; empty never
+	Open    string `json:"open,omitempty"`    // code of the only app of a copy of the program (connect.Code)
 	Bundled bool   `json:"bundled"`           // the files are inside
 }
 
@@ -47,6 +48,8 @@ func (a App) Check() error {
 		return errors.New("id: use small letters, digits and hyphens")
 	case a.Title == "":
 		return errors.New("title: missing")
+	case a.Open != "":
+		return nil
 	case !a.Bundled && !repoName.MatchString(a.Repo):
 		return errors.New("repo: expected owner/name")
 	case a.Entry == "" && !a.Browse:
@@ -121,6 +124,18 @@ func Pack(a App, files map[string][]byte) ([]byte, error) {
 	out := g.Seal(salt, salt[16:], plain.Bytes(), nil)
 	out = binary.BigEndian.AppendUint64(out, uint64(len(out)))
 	return append(out, mark...), nil
+}
+
+// Bare gives a program without its payload.
+func Bare(data []byte) []byte {
+	n := len(data) - len(mark)
+	if n < 8 || string(data[n:]) != mark {
+		return data
+	}
+	if size := binary.BigEndian.Uint64(data[n-8 : n]); size <= uint64(n-8) {
+		return data[: n-8-int(size) : n-8-int(size)]
+	}
+	return data
 }
 
 // Unpack reads a payload from the end of data.

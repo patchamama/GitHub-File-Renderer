@@ -1,111 +1,181 @@
-/* The home of the apps and the page that adds one. It is the same in the program of the computer, in the web app and in the phones;
-   only the host behind it changes: /__app/connect/ (Go), or host.js with sw.js and IndexedDB (web app).
-     ?app=ID opens that app, ?app=ID&settings shows its settings; without anything, the cards */
+/* The home of the apps: cards, ways to add one, the repositories of an account, settings. It is the same in the program of the
+   computer, in the web app and in the phones; only the host behind it changes: /__app/connect/ (Go), or host.js with IndexedDB.
+     ?app=ID opens that app, ?app=ID&settings shows its settings, ?all the cards also in a copy made for one app */
 (function () {
   'use strict';
-  var W = {
-    en: { home: 'Your apps', add: 'Add an app', title: 'Add an app', lead: 'Scan the QR code you were given, or type the access code. It is asked for only once and stays on this device.', preset: 'Type your access key. It is asked for only once and stays on this device.', presetTitle: 'Open your app', scan: 'Scan a QR code', picture: 'Read it from a picture', stop: 'Stop the camera', noCamera: 'There is no camera to use here. Take the code from a picture, or type it.', noQr: 'There is no code of an app in that picture.', code: 'Access code', key: 'Access key', more: 'I have the address of a repository', address: 'Address', addressHelp: 'owner/name, or an address of github.com with its branch and folder.', token: 'Key (only for private repositories)', tokenHelp: 'A fine-grained token that can only read the contents of that repository is enough.', deploy: 'Open what it has published', deployHelp: 'The page of GitHub Pages of that repository, also of a private one.', host: 'Use the GitHub account of this computer (GitHub CLI or GITHUB_TOKEN)', examples: 'Examples:', go: 'Open', back: 'Back', wait: 'Opening…', waitText: 'The first time takes a little longer.', files: 'Getting its files…', python: 'Preparing Python…', requirements: 'Installing what it needs…', start: 'Starting…', allow: 'This app brings a program of its own', allowText: 'To work completely it runs Python scripts from its repository on this computer. Allow it only if you trust whoever gave you the app.', allowGo: 'Allow and open', allowNo: 'Open without it', set: '{0}', open: 'Open', settings: 'Settings of {0}', all: 'All the apps', share: 'Give it to somebody else', shareText: 'The code holds the address and the key: whoever scans it can read that repository. Use a key that only reads, and take it back on GitHub when it is no longer needed.', shareGo: 'Show the code', forget: 'Remove it', forgetText: 'The key and the kept files are removed from this device.', forgetGo: 'Remove', off: 'Use without internet', offText: 'What is ticked stays on this device, so the app works without a network.', offGo: 'Keep what is ticked', offAll: 'Everything needed is here: it works without internet.', offPart: '{0} of {1}', saving: 'Keeping it for use without internet…', savingText: 'Only this first time. You can start now; the rest goes on while you use it.', early: 'Start now', install: 'Install on this device', full: 'There is not enough room on this device.', bad: { 400: 'That is not a valid code or address.', 401: 'The key is not valid, or it has expired.', 403: 'GitHub does not allow it now. Wait a little or check the key.', 404: 'Not found. Check the code; a private repository also needs its key.', 409: 'This app was opened without a key of its own, so there is no code to give.', 410: 'That repository has nothing published.', 0: 'No connection. Check the network and try again.' } },
-    es: { home: 'Tus aplicaciones', add: 'Agregar una aplicación', title: 'Agregar una aplicación', lead: 'Escanea el código QR que te dieron o escribe el código de acceso. Se pide una sola vez y queda en este dispositivo.', preset: 'Escribe tu clave de acceso. Se pide una sola vez y queda en este dispositivo.', presetTitle: 'Abrir tu aplicación', scan: 'Escanear un código QR', picture: 'Leerlo de una imagen', stop: 'Apagar la cámara', noCamera: 'Aquí no hay una cámara disponible. Lee el código de una imagen o escríbelo.', noQr: 'En esa imagen no hay un código de aplicación.', code: 'Código de acceso', key: 'Clave de acceso', more: 'Tengo la dirección de un repositorio', address: 'Dirección', addressHelp: 'dueño/nombre, o una dirección de github.com con su rama y carpeta.', token: 'Clave (solo para repositorios privados)', tokenHelp: 'Basta con un token «fine-grained» que solo pueda leer el contenido de ese repositorio.', deploy: 'Abrir lo que tiene publicado', deployHelp: 'La página de GitHub Pages de ese repositorio, aunque sea privado.', host: 'Usar la cuenta de GitHub de este equipo (GitHub CLI o GITHUB_TOKEN)', examples: 'Ejemplos:', go: 'Abrir', back: 'Volver', wait: 'Abriendo…', waitText: 'La primera vez tarda un poco más.', files: 'Obteniendo sus archivos…', python: 'Preparando Python…', requirements: 'Instalando lo que necesita…', start: 'Iniciando…', allow: 'Esta aplicación trae su propio programa', allowText: 'Para funcionar por completo ejecuta en este equipo scripts de Python de su repositorio. Permítelo solo si confías en quien te dio la aplicación.', allowGo: 'Permitir y abrir', allowNo: 'Abrir sin él', set: '{0}', open: 'Abrir', settings: 'Ajustes de {0}', all: 'Todas las aplicaciones', share: 'Dársela a otra persona', shareText: 'El código contiene la dirección y la clave: quien lo escanee puede leer ese repositorio. Usa una clave que solo lea y anúlala en GitHub cuando ya no haga falta.', shareGo: 'Mostrar el código', forget: 'Quitarla', forgetText: 'La clave y los archivos guardados se borran de este dispositivo.', forgetGo: 'Quitar', off: 'Usar sin internet', offText: 'Lo marcado queda en este dispositivo, así la aplicación funciona sin conexión.', offGo: 'Guardar lo marcado', offAll: 'Está todo lo necesario: funciona sin internet.', offPart: '{0} de {1}', saving: 'Guardando para usar sin internet…', savingText: 'Solo esta primera vez. Puedes empezar ya; lo demás sigue mientras la usas.', early: 'Empezar ya', install: 'Instalar en este dispositivo', full: 'No hay suficiente espacio en este dispositivo.', bad: { 400: 'No es un código ni una dirección válidos.', 401: 'La clave no es válida o ha caducado.', 403: 'GitHub no lo permite ahora. Espera un poco o revisa la clave.', 404: 'No se encuentra. Revisa el código; un repositorio privado necesita además su clave.', 409: 'Esta aplicación se abrió sin clave propia, así que no hay código que dar.', 410: 'Ese repositorio no tiene nada publicado.', 0: 'Sin conexión. Revisa la red e inténtalo de nuevo.' } },
-    de: { home: 'Deine Apps', add: 'App hinzufügen', title: 'App hinzufügen', lead: 'Scanne den QR-Code, den du bekommen hast, oder gib den Zugangscode ein. Er wird nur einmal verlangt und bleibt auf diesem Gerät.', preset: 'Gib deinen Zugangsschlüssel ein. Er wird nur einmal verlangt und bleibt auf diesem Gerät.', presetTitle: 'App öffnen', scan: 'QR-Code scannen', picture: 'Aus einem Bild lesen', stop: 'Kamera ausschalten', noCamera: 'Hier ist keine Kamera verfügbar. Lies den Code aus einem Bild oder gib ihn ein.', noQr: 'In diesem Bild ist kein App-Code.', code: 'Zugangscode', key: 'Zugangsschlüssel', more: 'Ich habe die Adresse eines Repositorys', address: 'Adresse', addressHelp: 'Besitzer/Name oder eine Adresse von github.com mit Branch und Ordner.', token: 'Schlüssel (nur für private Repositorys)', tokenHelp: 'Es genügt ein „Fine-grained“-Token, das nur den Inhalt dieses Repositorys lesen darf.', deploy: 'Das Veröffentlichte öffnen', deployHelp: 'Die GitHub-Pages-Seite dieses Repositorys, auch eines privaten.', host: 'Das GitHub-Konto dieses Computers verwenden (GitHub CLI oder GITHUB_TOKEN)', examples: 'Beispiele:', go: 'Öffnen', back: 'Zurück', wait: 'Wird geöffnet…', waitText: 'Beim ersten Mal dauert es etwas länger.', files: 'Dateien werden geholt…', python: 'Python wird vorbereitet…', requirements: 'Benötigtes wird installiert…', start: 'Startet…', allow: 'Diese App bringt ein eigenes Programm mit', allowText: 'Um vollständig zu funktionieren, führt sie auf diesem Computer Python-Skripte aus ihrem Repository aus. Erlaube es nur, wenn du der Person vertraust, von der du die App hast.', allowGo: 'Erlauben und öffnen', allowNo: 'Ohne öffnen', set: '{0}', open: 'Öffnen', settings: 'Einstellungen von {0}', all: 'Alle Apps', share: 'Weitergeben', shareText: 'Der Code enthält Adresse und Schlüssel: Wer ihn scannt, kann das Repository lesen. Nimm einen Schlüssel, der nur lesen darf, und widerrufe ihn auf GitHub, wenn er nicht mehr gebraucht wird.', shareGo: 'Code zeigen', forget: 'Entfernen', forgetText: 'Schlüssel und gespeicherte Dateien werden von diesem Gerät gelöscht.', forgetGo: 'Entfernen', off: 'Ohne Internet benutzen', offText: 'Was angekreuzt ist, bleibt auf diesem Gerät, damit die App ohne Netz funktioniert.', offGo: 'Angekreuztes behalten', offAll: 'Alles Nötige ist da: Sie funktioniert ohne Internet.', offPart: '{0} von {1}', saving: 'Wird für die Nutzung ohne Internet gespeichert…', savingText: 'Nur dieses erste Mal. Du kannst schon beginnen, der Rest läuft weiter.', early: 'Jetzt beginnen', install: 'Auf diesem Gerät installieren', full: 'Auf diesem Gerät ist nicht genug Platz.', bad: { 400: 'Das ist kein gültiger Code und keine gültige Adresse.', 401: 'Der Schlüssel ist ungültig oder abgelaufen.', 403: 'GitHub erlaubt es gerade nicht. Warte etwas oder prüfe den Schlüssel.', 404: 'Nicht gefunden. Prüfe den Code; ein privates Repository braucht auch seinen Schlüssel.', 409: 'Diese App wurde ohne eigenen Schlüssel geöffnet, es gibt also keinen Code.', 410: 'Dieses Repository hat nichts veröffentlicht.', 0: 'Keine Verbindung. Prüfe das Netz und versuche es noch einmal.' } }
-  };
-  var lang = ['en', 'es', 'de'].filter(function (l) { return (navigator.language || '').slice(0, 2) === l; })[0] || 'en', t = W[lang], $ = function (id) { return document.getElementById(id); };
-  document.documentElement.lang = lang;
+  var REPO = 'patchamama/GitHub-File-Renderer', EXAMPLES = [
+    { name: 'exWeb', address: REPO + '/tree/main/examples/web', icon: 'https://raw.githubusercontent.com/' + REPO + '/main/examples/web/icon.svg', hue: 205 },
+    { name: 'exMd', address: REPO + '/blob/main/examples/markdown/README.md', letter: 'M', hue: 265 }];
+  var LANGS = { en: 'English', es: 'Español', de: 'Deutsch', it: 'Italiano', pt: 'Português', fr: 'Français' };
+  var SKIN = { win95: 'Windows 95', win2000: 'Windows 2000', macosx: 'Mac OS X', ios: 'iOS', android: 'Android' }, LOOKS = { minimal: '#3455eb', custom: 'linear-gradient(90deg,#e11d48,#f59e0b,#10b981,#3b82f6)', ios: 'linear-gradient(#5ac8fa,#007aff)', android: '#d0bcff', macosx: 'linear-gradient(#cfe4ff,#2f7ce0)', win95: '#008080', win2000: 'linear-gradient(90deg,#0a246a,#a6caf0)', sketch: '#fbf8ef' };
+  var $ = function (id) { return document.getElementById(id); }, all$ = function (q) { return [].slice.call(document.querySelectorAll(q)); }, t;
+  function el(tag, set) { var e = Object.assign(document.createElement(tag), set || {}); for (var i = 2; i < arguments.length; i++) if (arguments[i]) e.append(arguments[i]); return e; }
+  function put(o) { Object.keys(o).forEach(function (k) { $(k).textContent = o[k]; }); }
 
   /* ---------- the host. An error has .code, as GitHub answers ---------- */
   function wrong(code, text) { var e = new Error(text || code); e.code = code; return e; }
   function whole(d) { d.whole = !d.busy && d.groups.every(function (g) { return !g.want || g.have === g.pieces; }); return d; }
+  function pcAsk(what, args, body) {
+    return fetch('/__app/connect/' + what + '?' + new URLSearchParams(args || {}), body ? { method: 'POST', headers: { 'X-App': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}).catch(function () { throw wrong(0); }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw wrong(r.status === 502 ? 0 : r.status, d.error); return d; }); });
+  }
   var pc = {
-    ask: function (what, id, body) {
-      return fetch('/__app/connect/' + what + (id ? '?app=' + id : ''), body ? { method: 'POST', headers: { 'X-App': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}).catch(function () { throw wrong(0); }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw wrong(r.status === 502 ? 0 : r.status, d.error); return d; }); });
-    },
-    host: true, apps: function () { return pc.ask('apps'); }, open: function (x) { return pc.ask('open', x.id, x); }, state: function (id) { return pc.ask('state', id); }, code: function (id) { return pc.ask('code', id); }, forget: function (id) { return pc.ask('forget', id, {}); },
-    offline: function (id) { return pc.ask('offline', id).then(whole); },
+    host: true, apps: function () { return pcAsk('apps'); }, open: function (x) { return pcAsk('open', x.id && { app: x.id }, x); }, state: function (id) { return pcAsk('state', { app: id }); }, code: function (id) { return pcAsk('code', { app: id }); }, forget: function (id) { return pcAsk('forget', { app: id }, {}); },
+    accounts: function (x) { return pcAsk('accounts', null, x); }, repos: function (q) { return pcAsk('repos', q); }, tree: function (q) { return pcAsk('tree', q); }, prefs: function (p) { return pcAsk('prefs', null, p && { prefs: p }); }, browse: function (url) { return pcAsk('browse', null, { url: url }); }, alone: function (id) { return pcAsk('copy', { app: id }, {}); }, pick: function () { return pcAsk('pick', null, {}); }, update: function (go) { return pcAsk('update', null, go && {}); },
+    offline: function (id) { return pcAsk('offline', { app: id }).then(whole); },
     keep: function (id, ids, tick) {   // the program does it; here one only looks
-      return pc.ask('offline', id, { want: ids, drop: true }).then(function look() { return pc.offline(id).then(function (d) { var a = 0, n = 0; d.groups.forEach(function (g) { if (g.want) { a += g.size; n += g.kept; } }); if (tick) tick(n, a); return d.whole ? d : new Promise(function (ok) { setTimeout(ok, 1500); }).then(look); }); });
+      return pcAsk('offline', { app: id }, { want: ids, drop: true }).then(function look() { return pc.offline(id).then(function (d) { var a = 0, n = 0; d.groups.forEach(function (g) { if (g.want) { a += g.size; n += g.kept; } }); if (tick) tick(n, a); return d.whole ? d : new Promise(function (ok) { setTimeout(ok, 1500); }).then(look); }); });
     }
   };
-  var host = window.AppConnection || pc, query = new URLSearchParams(location.search), id = query.get('app') || '', settings = query.has('settings'), without = false, list = [], preset = false, home = '/';
+  var host = window.AppConnection || pc, query = new URLSearchParams(location.search), id = query.get('app') || '', settings = query.has('settings'), without = false, list = [], info = {}, home = '/', prefs = LOOK.last(), about = {}, state = null, VIEWS = ['home', 'scanner', 'ask', 'sign', 'repos', 'tree', 'allow', 'wait', 'settings', 'prefs'];
 
-  function show(x) { ['home', 'ask', 'allow', 'wait', 'settings'].forEach(function (n) { $(n).hidden = n !== x; }); $('main').classList.toggle('wide', x === 'home'); if (x !== 'ask') camera(false); }
-  function put(o) { Object.keys(o).forEach(function (k) { $(k).textContent = o[k]; }); }
-  put({ homeTitle: t.home, add: t.add, scan: t.scan, picture: t.picture, scanStop: t.stop, moreLabel: t.more, addressLabel: t.address, addressHelp: t.addressHelp, tokenLabel: t.token, tokenHelp: t.tokenHelp, deployLabel: t.deploy, deployHelp: t.deployHelp, hostLabel: t.host, examplesLabel: t.examples, go: t.go, back: t.back, allowTitle: t.allow, allowText: t.allowText, allowGo: t.allowGo, allowNo: t.allowNo, waitTitle: t.wait, waitText: t.waitText, setOpen: t.open, shareLabel: t.share, shareText: t.shareText, share: t.shareGo, forgetLabel: t.forget, forgetText: t.forgetText, forget: t.forgetGo, offLabel: t.off, offText: t.offText, offGo: t.offGo, early: t.early, install: t.install, all: t.all });
-  $('hostRow').hidden = !host.host;
-  function why(e) { return t.bad[e.code] || e.message || t.bad[0]; }
-  function fail(e) { form(); $('fail').textContent = why(e); $('fail').scrollIntoView({ block: 'nearest' }); $('go').disabled = false; }
+  function show(x) { VIEWS.forEach(function (n) { $(n).hidden = n !== x; }); if (x !== 'scanner') camera(false); window.scrollTo(0, 0); }
+  function why(e) { return t['e' + e.code] || e.message || t.e0; }
+
+  /* ---------- words and looks ---------- */
+  function words() {
+    var l = LANGS[prefs.lang] ? prefs.lang : 'en'; t = window.WORDS[l]; document.documentElement.lang = l;
+    put({ homeTitle: t.home, exTitle: t.examples, exHide: t.hide, addHead: t.addTitle, mineLabel: t.mine, scanLabel: t.scan, scanText: t.scanText, askLabel: t.address, askText: t.addressText, localLabel: t.local, localText: t.localText, scanTitle: t.scan, picture: t.picture, codeLabel: t.code, codeGo: t.open, whereLabel: t.where, whereHelp: t.whereHelp, keyLabel: t.key, keyHelp: t.keyHelp, makeOne: t.make, deployLabel: t.deploy, deployText: t.deployText, askGo: t.open,
+      signTitle: t.mine, system: t.system, systemText: t.systemText, withKey: t.withKey, accountKey: t.accountKey, makeAll: t.makeAll, signGo: t.signIn, reposTitle: t.mine, signOut: t.signOut, allLabel: t.all, whole: t.whole, published: t.deploy, filesLabel: t.files, treeBack: '← ' + t.back, allowTitle: t.allow, allowText: t.allowText, allowGo: t.allowGo, allowNo: t.allowNo, waitTitle: t.wait, waitText: t.waitText, early: t.early,
+      setOpen: t.open, aloneLabel: t.alone, alone: t.aloneGo, offLabel: t.off, offText: t.offText, offGo: t.offGo, shareLabel: t.share, shareText: t.shareText, share: t.shareGo, ownTitle: t.ownKey, ownMake: t.make, ownPaste: t.paste, ownGo: t.use, forgetLabel: t.forget, forgetText: t.forgetText, forget: t.forgetGo,
+      prefsTitle: t.settings, langLabel: t.language, modeLabel: t.mode, skinLabel: t.skin, accentLabel: t.accent, radiusLabel: t.radius, fontLabel: t.font, browserLabel: t.browser, browserText: t.browserText, exShow: t.showEx, check: t.check, newsGo: t.update, newsNo: t.later });
+    all$('.back').forEach(function (b) { b.textContent = '← ' + t.back; }); $('prefsGo').setAttribute('aria-label', t.settings); $('signMore').setAttribute('aria-label', t.withKey);
+    ['search', 'filter'].forEach(function (k) { var w = k === 'search' ? t.search : t.filter; $(k).placeholder = w; $(k).setAttribute('aria-label', w); }); $('account').setAttribute('aria-label', t.account);
+  }
+  function options(box, all, now) { box.replaceChildren.apply(box, all.map(function (o) { return el('option', { value: o[0], textContent: o[1], selected: o[0] === (now || '') }); })); }
+  function set(change) { Object.assign(prefs, change); LOOK.put(prefs); words(); host.prefs(prefs).catch(function () { /* it stays in this browser */ }); preferences(); }
+  function preferences() {
+    options($('lang'), Object.keys(LANGS).map(function (k) { return [k, LANGS[k]]; }), prefs.lang || 'en'); options($('mode'), [['', t.auto], ['light', t.light], ['dark', t.dark]], prefs.mode); options($('font'), [['', t.fontSans], ['serif', t.fontSerif], ['mono', t.fontMono], ['hand', t.fontHand]], prefs.font);
+    $('accent').value = prefs.accent || '#3455eb'; $('radius').value = prefs.radius === undefined ? 16 : prefs.radius; $('own2').hidden = prefs.skin !== 'custom'; $('exShow').hidden = !prefs.hide;
+    $('skins').replaceChildren.apply($('skins'), LOOK.skins.map(function (k) { var i = el('i'), b = el('button', { type: 'button', onclick: function () { set({ skin: k }); $('skins').querySelector('[aria-pressed=true]').focus(); } }, i, SKIN[k] || t[k]); i.style.background = LOOKS[k]; b.setAttribute('aria-pressed', String((prefs.skin || 'minimal') === k)); return b; }));
+    $('browserRow').hidden = !about.browsers; if (about.browsers) options($('browser'), [['', t.browserAuto + (about.browsers[0] ? ' (' + about.browsers[0].name + ')' : '')]].concat(about.browsers.map(function (b) { return [b.id, b.name]; }), [['system', t.browserTabs]]), prefs.browser);
+    $('version').textContent = about.version ? t.version.replace('{0}', about.version) : ''; $('check').hidden = !host.update; $('checkState').textContent = '';
+  }
+  ['lang', 'mode', 'font', 'browser', 'accent'].forEach(function (k) { $(k).addEventListener('change', function () { var c = {}; c[k] = this.value; set(c); }); }); $('radius').addEventListener('change', function () { set({ radius: +this.value }); });
+  $('prefsGo').addEventListener('click', function () { if (!$('prefs').hidden) return cards(); preferences(); show('prefs'); }); $('exShow').addEventListener('click', function () { set({ hide: false }); }); $('exHide').addEventListener('click', function () { set({ hide: true }); cards(); });
 
   /* ---------- the cards ---------- */
+  function hue(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
+  function card(title, icon, letter, tone, open, more) {
+    var i = el('i', { textContent: letter || title.slice(0, 1).toUpperCase() }); i.style.setProperty('--hue', tone === undefined ? hue(title) : tone);
+    var pic = icon ? el('img', { alt: '', src: icon, onerror: function () { pic.replaceWith(i); } }) : i, li = el('li', {}, el('button', { type: 'button', className: 'card', onclick: open }, pic, el('span', { textContent: title })));
+    if (more) { var g = el('button', { type: 'button', className: 'gear', onclick: more, innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg>' }); g.setAttribute('aria-label', t.appSettings.replace('{0}', title)); li.append(g); }
+    return li;
+  }
   function cards() {
     id = ''; settings = false; without = false; history.replaceState(null, '', location.pathname);
     return host.apps().then(function (d) {
-      list = d.apps; preset = !!d.preset;
-      if (!list.length) return form();
-      document.title = t.home; show('home');
-      $('cards').replaceChildren.apply($('cards'), list.map(function (a) {
-        var li = document.createElement('li'), b = document.createElement('button'), g = document.createElement('button'), im = document.createElement(a.icon ? 'img' : 'i'), s = document.createElement('span');
-        b.type = g.type = 'button'; b.className = 'card'; g.className = 'gear'; g.textContent = '⚙'; g.setAttribute('aria-label', t.settings.replace('{0}', a.title)); s.textContent = a.title;
-        if (a.icon) { im.alt = ''; im.src = a.icon; } else im.textContent = a.title.slice(0, 1).toUpperCase();
-        b.addEventListener('click', function () { go(a.id, false); }); g.addEventListener('click', function () { go(a.id, true); }); b.append(im, s); li.append(b, g); return li;
-      }));
-    }).catch(fail);
+      list = d.apps; info = d; document.title = t.home; $('brand').textContent = d.title || 'Apps'; show('home');
+      $('mineBox').hidden = !list.length; $('cards').replaceChildren.apply($('cards'), list.map(function (a) { return card(a.title, a.icon, '', undefined, function () { go(a.id, false); }, function () { go(a.id, true); }); }));
+      $('exBox').hidden = !!prefs.hide || !!d.preset; $('examples').replaceChildren.apply($('examples'), EXAMPLES.map(function (x) { return card(t[x.name], x.icon, x.letter, x.hue, function () { add({ address: x.address }); }); }));
+      $('ways').hidden = false; $('mineWay').hidden = !!d.preset; $('localWay').hidden = !host.pick || !!d.preset; $('mineText').textContent = t.mineText;
+      if (!d.preset) host.accounts().then(function (a) { var f = (a.found || []).join(', '); $('mineText').textContent = a.accounts.length ? a.accounts.map(function (x) { return x.login; }).join(', ') : f ? t.found.replace('{0}', f) : t.mineText; seen = a; }).catch(function () { /* later */ });
+      if (d.preset && !list.length) ask();
+    }).catch(function (e) { show('home'); put({ mineText: why(e) }); });
   }
   function go(x, set) { id = x; settings = set; without = false; history.replaceState(null, '', '?app=' + id + (set ? '&settings' : '')); var m = document.querySelector('link[rel=manifest]'); if (m) m.href = 'manifest.webmanifest?app=' + id; return look(); }
-  function form() {
-    document.title = preset ? t.presetTitle : t.title; put({ title: preset ? t.presetTitle : t.title, lead: preset ? t.preset : t.lead, codeLabel: preset ? t.key : t.code }); $('more').hidden = $('scanRow').hidden = preset; $('back').hidden = !list.length; $('go').disabled = false; show('ask');
-  }
-  $('add').addEventListener('click', function () { $('fail').textContent = ''; form(); }); $('back').addEventListener('click', cards); $('all').addEventListener('click', cards);
+  all$('.back').forEach(function (b) { b.addEventListener('click', cards); }); $('logo').addEventListener('click', cards);
 
   /* ---------- opening one ---------- */
   function leave() { location.assign(home); }
   function look() {
     return host.state(id).then(function (s) {
-      home = s.home; document.title = s.title;
-      if (settings) { put({ setTitle: s.title }); $('shared').hidden = true; $('shareFail').textContent = ''; $('all').hidden = preset; show('settings'); offline(); return; }
+      home = s.home; state = s; document.title = s.title;
+      if (settings) return details(s);
       if (s.asksBackend && !without) { show('allow'); return; }
       document.querySelector('div.wait').hidden = !!s.fail; $('early').hidden = true;
       if (s.fail) { show('wait'); put({ waitTitle: s.title, waitText: s.fail }); return; }
-      if (!s.ready && !without) { show('wait'); put({ waitTitle: s.title, waitText: t[s.step] || t.waitText }); setTimeout(look, 700); return; }
+      if (!s.ready && !without) { show('wait'); put({ waitTitle: s.title, waitText: t[s.step === 'files' ? 'filesStep' : s.step] || t.waitText }); setTimeout(look, 700); return; }
       if (host.web && !without) return first();
       leave();
-    }).catch(function (e) { if (e.code === 404 && !list.length) return cards(); fail(e); });
+    }).catch(function (e) { if (e.code === 404 && !list.length) return cards(); if (e.code === 401 || e.code === 404) return ask(null, e); show('wait'); document.querySelector('div.wait').hidden = true; put({ waitTitle: t.wait, waitText: why(e) }); });
   }
   function add(x) {
-    $('fail').textContent = ''; $('go').disabled = true; show('wait'); put({ waitTitle: t.wait, waitText: t.waitText }); $('early').hidden = true;
-    return host.open(x).then(function (a) { $('code').value = $('token').value = $('address').value = ''; return go(a.id, false); }).catch(fail);
+    show('wait'); put({ waitTitle: t.wait, waitText: t.waitText }); $('early').hidden = true; document.querySelector('div.wait').hidden = false;
+    return host.open(x).then(function (a) { $('code').value = $('token').value = $('address').value = ''; list = list.length ? list : [a]; return go(a.id, false); }).catch(function (e) { if (x.account) { show('tree'); $('treeState').textContent = why(e); } else ask(x, e); });
   }
-  $('ask').addEventListener('submit', function (e) { e.preventDefault(); add({ code: bare($('code').value), address: $('address').value, token: $('token').value, deploy: $('deploy').checked, host: $('host').checked }); });
-  [].forEach.call(document.querySelectorAll('[data-try]'), function (b) { b.addEventListener('click', function () { add({ address: b.dataset.try }); }); });
-  $('allow').addEventListener('submit', function (e) { e.preventDefault(); show('wait'); host.open({ id: id, keep: true, backend: true }).then(look).catch(fail); });
-  $('allowNo').addEventListener('click', function () { without = true; look(); });
-  $('setOpen').addEventListener('click', function () { go(id, false); });
+  function ask(x, e) {
+    put({ askTitle: info.preset ? t.key : t.address, askLead: info.preset ? t.preset : '' }); $('whereRow').hidden = $('deployRow').hidden = !!info.preset; $('fail').textContent = e ? why(e) : ''; if (x && x.address) $('address').value = x.address; if (x && x.code) $('address').value = x.code; show('ask'); (info.preset || (e && e.code === 404) ? $('token') : $('address')).focus();
+  }
+  $('goAsk').addEventListener('click', function () { ask(); });
+  $('goLocal').addEventListener('click', function () { $('goLocal').disabled = true; host.pick().then(function (d) { if (d.path) return add({ local: d.path }); }).catch(function (e) { $('localText').textContent = why(e); }).then(function () { $('goLocal').disabled = false; }); });
+  $('ask').addEventListener('submit', function (e) { e.preventDefault(); var w = bare($('address').value), x = { token: $('token').value, deploy: $('deploy').checked }; x[/^app1\./.test(w) || info.preset ? 'code' : 'address'] = w; add(x); });
+  $('allow').addEventListener('submit', function (e) { e.preventDefault(); show('wait'); host.open({ id: id, keep: true, backend: true }).then(look).catch(function (e) { put({ waitText: why(e) }); }); });
+  $('allowNo').addEventListener('click', function () { without = true; look(); }); $('setOpen').addEventListener('click', function () { go(id, false); });
 
-  /* A QR holds a link, so that the camera of any phone opens it too; what matters is after the #, which no server receives */
-  var SITE = host.web ? new URL('./', location.href).href : 'https://patchamama.github.io/GitHub-File-Renderer/app/';
-  function bare(word) { return String(word).trim().replace(/^https?:\/\/\S*#(?=app1\.)/, ''); }
+  /* ---------- keys: GitHub only makes them on its page, which can be opened filled in ---------- */
+  function keyPage(repo) {
+    var n = repo ? repo.split('/')[1] : '', p = new URLSearchParams({ name: ('Apps ' + (n || 'all')).slice(0, 40), description: repo ? 'Reads ' + repo + ' and nothing else' : 'Reads repositories', expires_in: '365', contents: 'read', pages: 'read' }); if (repo) p.set('target_name', repo.split('/')[0]);
+    waiting = true; return host.browse('https://github.com/settings/personal-access-tokens/new?' + p);
+  }
+  var waiting = false;
+  window.addEventListener('focus', function () {   // coming back from GitHub: the key that was copied is put in its place
+    var into = [['settings', 'ownToken'], ['ask', 'token'], ['sign', 'accountToken']].filter(function (p) { return !$(p[0]).hidden; })[0]; if (!waiting || !into || !navigator.clipboard || !navigator.clipboard.readText) return;
+    navigator.clipboard.readText().then(function (w) { if (/^github_pat_\w+$/.test(w.trim())) { $(into[1]).value = w.trim(); waiting = false; navigator.clipboard.writeText('').catch(function () { /* it stays there */ }); } }).catch(function () { /* it is pasted by hand */ });
+  });
+  function repoOf(s) { var m = /^(?:https?:\/\/(?:www\.)?github\.com\/)?([\w-]+\/[\w.-]+)/.exec(String(s).trim()); return m ? m[1].replace(/\.git$/, '') : ''; }
+  $('makeOne').addEventListener('click', function () { keyPage(repoOf($('address').value)); }); $('makeAll').addEventListener('click', function () { keyPage(''); });
+
+  /* ---------- accounts and their repositories ---------- */
+  var seen = { accounts: [] }, repos = [], shown = null, turn = 0;
+  function sign() { $('systemBox').hidden = !host.host; $('signFail').textContent = ''; show('sign'); }
+  function signed(x) { $('signFail').textContent = ''; $('system').disabled = $('signGo').disabled = true; return host.accounts(x).then(function (a) { seen = a; $('accountToken').value = ''; mine(); }).catch(function (e) { show('sign'); $('systemBox').hidden = !host.host; $('signFail').textContent = why(e); }).then(function () { $('system').disabled = $('signGo').disabled = false; }); }
+  $('goMine').addEventListener('click', function () { if (seen.accounts.length) return mine(); if ((seen.found || []).length) { show('wait'); put({ waitTitle: t.mine, waitText: '' }); return signed({ system: true }); } sign(); });
+  $('system').addEventListener('click', function () { signed({ system: true }); }); $('signForm').addEventListener('submit', function (e) { e.preventDefault(); signed({ token: $('accountToken').value }); }); $('signMore').addEventListener('click', sign);
+  $('signOut').addEventListener('click', function () { host.accounts({ forget: $('account').value }).then(function (a) { seen = a; cards(); }); });
+  function mine() { options($('account'), seen.accounts.map(function (a) { return [a.login, a.login]; }), seen.accounts.length && seen.accounts[0].login); $('account').hidden = $('signOut').hidden = !seen.accounts.length; $('everywhere').checked = !seen.accounts.length; show('repos'); return find(); }
+  function when(s) { try { return new Date(s).toLocaleDateString(document.documentElement.lang); } catch (e) { return ''; } }
+  function find() {
+    var now = ++turn, wide = $('everywhere').checked, q = $('search').value.trim(); $('reposState').textContent = wide && !q ? t.typeName : t.waitText; $('repoList').replaceChildren(); if (wide && !q) return;
+    return host.repos(wide ? { account: $('account').value, all: '1', q: q } : { account: $('account').value }).then(function (d) { if (now !== turn) return; repos = d.repos || []; draw(); }).catch(function (e) { if (now === turn) $('reposState').textContent = why(e); });
+  }
+  function draw() {
+    var q = $('everywhere').checked ? '' : $('search').value.trim().toLowerCase(), some = repos.filter(function (r) { return !q || (r.full_name + ' ' + (r.description || '')).toLowerCase().indexOf(q) >= 0; }).slice(0, 200); $('reposState').textContent = some.length ? '' : t.none;
+    $('repoList').replaceChildren.apply($('repoList'), some.map(function (r) { return el('li', {}, el('button', { type: 'button', onclick: function () { inside(r.full_name); } }, el('b', { textContent: r.full_name }), r.private && el('em', { textContent: t.private }), el('small', { textContent: [r.description, when(r.pushed_at)].filter(Boolean).join(' · ') }))); }));
+  }
+  var typing; $('search').addEventListener('input', function () { if (!$('everywhere').checked) return draw(); clearTimeout(typing); typing = setTimeout(find, 450); }); $('everywhere').addEventListener('change', find); $('account').addEventListener('change', find); $('treeBack').addEventListener('click', function () { show('repos'); });
+  function inside(name) {
+    put({ treeTitle: name.split('/')[1], treeAbout: '', treeState: t.waitText }); $('fileList').replaceChildren(); $('filter').value = ''; shown = { name: name, files: [] }; show('tree');
+    return host.tree({ account: $('account').value, repo: name }).then(function (d) { shown = { name: d.repo.full_name, ref: d.repo.default_branch, files: d.files || [] }; put({ treeAbout: d.repo.description || name }); pages(); }).catch(function (e) { $('treeState').textContent = why(e); });
+  }
+  function pages() {
+    var q = $('filter').value.trim().toLowerCase(), some = shown.files.filter(function (f) { return f.toLowerCase().indexOf(q) >= 0; }).sort(function (a, b) { return a.split('/').length - b.split('/').length || a.localeCompare(b); }).slice(0, 300); $('treeState').textContent = shown.files.length ? some.length ? '' : t.none : t.noPages;
+    $('fileList').replaceChildren.apply($('fileList'), some.map(function (f) { var n = f.lastIndexOf('/'); return el('li', {}, el('button', { type: 'button', onclick: function () { pick(f); } }, el('b', { textContent: f.slice(n + 1) }), n > 0 && el('small', { textContent: f.slice(0, n) }))); }));
+  }
+  $('filter').addEventListener('input', pages);
+  function pick(f) { return add({ code: word({ repo: shown.name, ref: shown.ref, path: f || '' }), account: $('account').value }); }
+  $('whole').addEventListener('click', function () { pick(''); }); $('published').addEventListener('click', function () { add({ address: shown.name, deploy: true, account: $('account').value }); });
+  function word(c) { return 'app1.' + btoa(String.fromCharCode.apply(null, new TextEncoder().encode(JSON.stringify(c)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 
   /* ---------- the camera ---------- */
+  /* A QR holds a link, so that the camera of any phone opens it too; what matters is after the #, which no server receives */
+  var SITE = host.web ? new URL('./', location.href).href : 'https://patchamama.github.io/GitHub-File-Renderer/app/';
+  function bare(w) { return String(w).trim().replace(/^https?:\/\/\S*#(?=app1\.)/, ''); }
   var stream = null, eye = document.createElement('canvas');
   function read(source, w, h) {
     if (!w || !h) return ''; var k = Math.min(1, 1200 / Math.max(w, h)), g = eye.getContext('2d', { willReadFrequently: true }); eye.width = Math.round(w * k); eye.height = Math.round(h * k); g.drawImage(source, 0, 0, eye.width, eye.height);
     var d = g.getImageData(0, 0, eye.width, eye.height), q = window.jsQR(d.data, d.width, d.height); return q ? bare(q.data) : '';
   }
-  function known(word) { return /^app1\./.test(word) || /^https?:\/\/(www\.)?github\.com\//.test(word); }
+  function known(w) { return /^app1\./.test(w) || /^https?:\/\/(www\.)?github\.com\//.test(w); }
+  function scanned(w) { add(/^app1\./.test(w) ? { code: w } : { address: w }); }
   function camera(on) {
-    if (!on) { if (stream) stream.getTracks().forEach(function (x) { x.stop(); }); stream = null; $('camera').hidden = true; $('scan').hidden = false; return; }
-    $('fail').textContent = ''; var m = navigator.mediaDevices;
+    if (!on) { if (stream) stream.getTracks().forEach(function (x) { x.stop(); }); stream = null; $('video').hidden = true; return; }
+    $('scanFail').textContent = ''; show('scanner'); var m = navigator.mediaDevices;
     (m && m.getUserMedia ? m.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } }) : Promise.reject()).then(function (s) {
-      stream = s; $('camera').hidden = false; $('scan').hidden = true; $('video').srcObject = s; $('video').play();
-      (function next() { if (!stream) return; var word = read($('video'), $('video').videoWidth, $('video').videoHeight); if (known(word)) { camera(false); add({ code: word }); return; } setTimeout(next, 220); })();
-    }).catch(function () { $('fail').textContent = t.noCamera; });
+      if ($('scanner').hidden) { s.getTracks().forEach(function (x) { x.stop(); }); return; } stream = s; $('video').hidden = false; $('video').srcObject = s; $('video').play();
+      (function next() { if (!stream) return; var w = read($('video'), $('video').videoWidth, $('video').videoHeight); if (known(w)) { camera(false); scanned(w); return; } setTimeout(next, 220); })();
+    }).catch(function () { $('scanFail').textContent = t.noCamera; });
   }
-  $('scan').addEventListener('click', function () { camera(true); }); $('scanStop').addEventListener('click', function () { camera(false); });
-  $('picture').addEventListener('click', function () { $('file').click(); });
+  $('goScan').addEventListener('click', function () { camera(true); }); $('picture').addEventListener('click', function () { $('file').click(); }); $('codeForm').addEventListener('submit', function (e) { e.preventDefault(); scanned(bare($('code').value)); });
   $('file').addEventListener('change', function () {
     var f = $('file').files[0], im = new Image(); if (!f) return; $('file').value = '';
-    im.onload = function () { var word = read(im, im.naturalWidth, im.naturalHeight); URL.revokeObjectURL(im.src); if (known(word)) add({ code: word }); else $('fail').textContent = t.noQr; };
-    im.onerror = function () { $('fail').textContent = t.noQr; }; im.src = URL.createObjectURL(f);
+    im.onload = function () { var w = read(im, im.naturalWidth, im.naturalHeight); URL.revokeObjectURL(im.src); if (known(w)) scanned(w); else $('scanFail').textContent = t.noQr; };
+    im.onerror = function () { $('scanFail').textContent = t.noQr; }; im.src = URL.createObjectURL(f);
   });
 
-  /* ---------- without internet ---------- */
+  /* ---------- the settings of an app ---------- */
+  function details(s) {
+    put({ setTitle: s.title, aloneText: host.web ? t.alonePhone : t.aloneText, aloneState: '', shareFail: '' }); $('shared').hidden = $('own').hidden = true; $('share').hidden = false; $('aloneBox').hidden = !!(info.single && !query.has('all')); $('shareBox').hidden = !!s.local; show('settings'); offline();
+  }
   function size(n) { return n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB'; }
   /** In the browser the first visit brings what is needed to go on without a network */
   function first() {
@@ -118,25 +188,53 @@
   function offline() {
     return host.offline(id).then(function (d) {
       $('groups').replaceChildren.apply($('groups'), d.groups.map(function (g) {
-        var l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span'), m = document.createElement('small'); l.className = 'check'; i.type = 'checkbox'; i.value = g.id; i.checked = g.want; s.textContent = (g.title && (g.title[lang] || g.title.en)) || g.id; m.textContent = ' · ' + size(g.size) + (g.have === g.pieces ? ' ✓' : ''); s.append(m); l.append(i, s); return l;
+        var i = el('input', { type: 'checkbox', value: g.id, checked: g.want }), l = document.documentElement.lang; return el('label', { className: 'check' }, i, el('span', { textContent: (g.title && (g.title[l] || g.title.en)) || g.id }, el('small', { textContent: ' · ' + size(g.size) + (g.have === g.pieces ? ' ✓' : '') })));
       }));
       $('offGo').hidden = !d.groups.length; $('offState').textContent = d.whole ? t.offAll : '';
     });
   }
   $('offGo').addEventListener('click', function () {
-    var ids = [].map.call(document.querySelectorAll('#groups input:checked'), function (i) { return i.value; }); $('offGo').disabled = true; $('bar').hidden = false;
-    host.keep(id, ids, function (n, all) { $('bar').max = all || 1; $('bar').value = n; $('offState').textContent = t.offPart.replace('{0}', size(n)).replace('{1}', size(all)); }).then(offline, function (e) { $('offState').textContent = e.name === 'QuotaExceededError' ? t.full : t.bad[0]; }).then(function () { $('offGo').disabled = false; $('bar').hidden = true; });
+    var ids = all$('#groups input:checked').map(function (i) { return i.value; }); $('offGo').disabled = true; $('bar2').hidden = false;
+    host.keep(id, ids, function (n, all) { $('bar2').max = all || 1; $('bar2').value = n; $('offState').textContent = t.offPart.replace('{0}', size(n)).replace('{1}', size(all)); }).then(offline, function (e) { $('offState').textContent = e.name === 'QuotaExceededError' ? t.full : t.e0; }).then(function () { $('offGo').disabled = false; $('bar2').hidden = true; });
   });
-  var asked = null; window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); asked = e; $('install').hidden = false; });
-  $('install').addEventListener('click', function () { if (asked) { asked.prompt(); asked = null; $('install').hidden = true; } });
-
-  /* ---------- giving it away, removing it ---------- */
-  $('share').addEventListener('click', function () {
-    host.code(id).then(function (d) { var q = window.qrcode(0, 'M'); q.addData(SITE + '#' + d.code); q.make(); $('qr').innerHTML = q.createSvgTag({ scalable: true, margin: 0 }); $('word').value = d.code; $('shared').hidden = false; $('shareFail').textContent = ''; }).catch(function (e) { $('shareFail').textContent = why(e); });
-  });
+  /** What to do with an app that is open with an account: it gets a key of its own, for that repository only */
+  function own(then) { put({ ownText: t.ownText.replace('{0}', '«' + state.repo.split('/')[1] + '»') }); $('shareBox').open = true; $('own').hidden = false; $('share').hidden = true; $('own').scrollIntoView({ block: 'nearest' }); after = then; }
+  var after = null;
+  $('ownMake').addEventListener('click', function () { keyPage(state.repo); });
+  $('own').addEventListener('submit', function (e) { e.preventDefault(); var w = $('ownToken').value.trim(); if (!w) return; $('ownGo').disabled = true; $('shareFail').textContent = ''; host.open({ code: word({ repo: state.repo, ref: state.ref, path: state.path, token: w }) }).then(function (a) { id = a.id; $('ownToken').value = ''; $('own').hidden = true; $('share').hidden = false; (after || code)(); }).catch(function (x) { $('shareFail').textContent = why(x); }).then(function () { $('ownGo').disabled = false; }); });
+  function code() {
+    host.code(id).then(function (d) { var q = window.qrcode(0, 'M'); q.addData(SITE + '#' + d.code); q.make(); $('qr').innerHTML = q.createSvgTag({ scalable: true, margin: 0 }); $('word').value = d.code; $('shared').hidden = false; $('shareFail').textContent = ''; }).catch(function (e) { if (e.code === 409) own(code); else $('shareFail').textContent = why(e); });
+  }
+  function alone() {
+    $('aloneState').textContent = t.waitText; $('alone').disabled = true;
+    host.alone(id).then(function (d) { $('aloneState').textContent = d.hint ? t.aloneHint : d.path ? t.aloneDone.replace('{0}', d.path) : ''; }).catch(function (e) { $('aloneState').textContent = ''; if (e.code === 409) own(alone); else $('aloneState').textContent = why(e); }).then(function () { $('alone').disabled = false; });
+  }
+  $('share').addEventListener('click', code); $('alone').addEventListener('click', alone);
   $('forget').addEventListener('click', function () { host.forget(id).then(function () { list = []; return cards(); }); });
 
-  function linked() { var word = bare(location.href); return /^app1\./.test(word) ? word : ''; }   // never opened by itself: the person decides
+  /* ---------- new versions ---------- */
+  function news(asked) {
+    if (!host.update) return; if (asked) $('checkState').textContent = t.waitText;
+    return host.update().then(function (d) { try { localStorage.setItem('checked', Date.now()); } catch (e) { /* private window */ } if (asked) $('checkState').textContent = d.news ? '' : t.latest; if (d.news) { $('newsText').textContent = t.news.replace('{0}', d.news.version); $('news').hidden = false; } }).catch(function (e) { if (asked) $('checkState').textContent = why(e); });
+  }
+  $('check').addEventListener('click', function () { news(true); }); $('newsNo').addEventListener('click', function () { $('news').hidden = true; });
+  $('newsGo').addEventListener('click', function () {
+    $('newsGo').hidden = $('newsNo').hidden = true; $('newsText').textContent = t.updating;
+    host.update(true).then(function (d) { if (!d.again) { $('news').hidden = true; $('newsGo').hidden = $('newsNo').hidden = false; return; } (function back(n) { setTimeout(function () { fetch('/__app/connect/prefs').then(function (r) { if (!r.ok) throw 0; location.reload(); }).catch(function () { if (n) back(n - 1); }); }, 1500); })(60); }).catch(function (e) { $('newsText').textContent = why(e); $('newsNo').hidden = false; });
+  });
+
+  /* ---------- the beginning ---------- */
+  function linked() { var w = bare(location.href); return /^app1\./.test(w) ? w : ''; }   // never opened by itself: the person decides
   window.addEventListener('hashchange', function () { if (linked()) location.reload(); });
-  host.apps().then(function (d) { list = d.apps; preset = !!d.preset; if (linked()) { var w = linked(); history.replaceState(null, '', location.pathname); form(); $('code').value = w; $('go').focus(); return; } if (id && list.some(function (a) { return a.id === id; })) return look(); if (preset && list.length === 1) return go(list[0].id, false); return cards(); }).catch(fail);
+  window.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'n') { e.preventDefault(); cards(); } });
+  words();
+  host.prefs().then(function (d) { about = d; if (d.prefs && (d.prefs.skin || d.prefs.lang || d.prefs.mode || d.prefs.browser || d.prefs.hide)) { prefs = d.prefs; LOOK.put(prefs); } words(); }).catch(function () { /* those of this browser */ }).then(host.apps).then(function (d) {
+    list = d.apps; info = d; var last = 0; try { last = +localStorage.getItem('checked') || 0; } catch (e) { /* private window */ } if (Date.now() - last > 864e5) news(false);
+    if (linked()) { var w = linked(); history.replaceState(null, '', location.pathname); show('scanner'); $('code').value = w; $('codeGo').focus(); return; }
+    if (id && list.some(function (a) { return a.id === id; })) return look();
+    if (query.has('all')) return cards();
+    if (d.single && !list.length) return add({ single: true });
+    if ((d.preset || d.single) && list.length === 1) return go(list[0].id, false);
+    return cards();
+  }).catch(cards);
 })();

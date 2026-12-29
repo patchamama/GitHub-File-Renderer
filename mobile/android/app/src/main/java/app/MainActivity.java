@@ -5,11 +5,18 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.drawable.Icon;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Base64;
 import android.view.WindowInsets;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -69,8 +76,32 @@ public class MainActivity extends Activity {
             v.setPadding(b.left, b.top, b.right, b.bottom);
             return WindowInsets.CONSUMED;
         });
+        web.addJavascriptInterface(new Phone(), "Phone");
         setContentView(room);
-        if (state == null || web.restoreState(state) == null) web.loadUrl(HOME);
+        if (state == null || web.restoreState(state) == null) web.loadUrl(address(getIntent()));
+    }
+
+    /** An icon made for one app opens that one. */
+    private static String address(Intent i) {
+        String id = i == null ? null : i.getStringExtra("app");
+        return id != null && id.matches("[0-9a-f]{10}") ? HOME + "?app=" + id : HOME;
+    }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (i.hasExtra("app")) web.loadUrl(address(i)); }
+
+    /** What the page may ask of the phone. The system asks the person before it puts an icon. */
+    private class Phone {
+        @JavascriptInterface public String version() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return "0"; }
+        }
+        @JavascriptInterface public void pin(String id, String title, String picture) {
+            ShortcutManager m = getSystemService(ShortcutManager.class);
+            if (m == null || !m.isRequestPinShortcutSupported() || id == null || !id.matches("[0-9a-f]{10}") || title == null || title.trim().isEmpty()) return;
+            Bitmap b = null;
+            try { byte[] raw = Base64.decode(picture, Base64.DEFAULT); b = BitmapFactory.decodeByteArray(raw, 0, raw.length); } catch (RuntimeException e) { /* without its picture */ }
+            Intent open = new Intent(MainActivity.this, MainActivity.class).setAction(Intent.ACTION_VIEW).putExtra("app", id);
+            String name = title.length() > 40 ? title.substring(0, 40) : title;
+            m.requestPinShortcut(new ShortcutInfo.Builder(MainActivity.this, id).setShortLabel(name).setIcon(b == null ? Icon.createWithResource(MainActivity.this, R.drawable.icon) : Icon.createWithBitmap(b)).setIntent(open).build(), null);
+        }
     }
 
     private static void grant(PermissionRequest r) { r.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE }); }

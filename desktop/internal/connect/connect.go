@@ -22,6 +22,9 @@ type To struct {
 	Path    string `json:"path,omitempty"`    // folder of the app or the file to open; empty: what app.json says, or index.html
 	Token   string `json:"token,omitempty"`   // a fine-grained token that only reads this repository is enough
 	Host    bool   `json:"host,omitempty"`    // no token of its own: the session of the GitHub CLI or GITHUB_TOKEN of this computer
+	Account string `json:"account,omitempty"` // no key of its own: that of an account of the person, on this device only
+	Private bool   `json:"private,omitempty"`
+	Local   string `json:"local,omitempty"`   // a folder of this computer in place of a repository
 	Deploy  bool   `json:"-"`                 // find first what the repository has published (GitHub Pages)
 	Backend bool   `json:"backend,omitempty"` // the person allowed the program of this repository to run
 }
@@ -34,6 +37,8 @@ var (
 // Check tells what is wrong.
 func (t To) Check() error {
 	switch {
+	case t.Local != "" && !filepath.IsAbs(t.Local):
+		return errors.New("local: expected a whole path")
 	case !name.MatchString(t.Repo) || strings.HasSuffix(t.Repo, "/..") || strings.HasSuffix(t.Repo, "/."):
 		return errors.New("repo: expected owner/name or its address")
 	case !ref.MatchString(t.Ref) || strings.Contains(t.Ref, ".."):
@@ -71,7 +76,7 @@ const prefix = "app1."
 
 // Code puts everything in one word that can be sent to somebody: whoever has it can read the repository.
 func Code(t To) string {
-	t.Host, t.Backend = false, false
+	t.Host, t.Backend, t.Account, t.Private = false, false, "", false
 	b, _ := json.Marshal(t)
 	return prefix + base64.RawURLEncoding.EncodeToString(b)
 }
@@ -84,13 +89,48 @@ func Decode(s string) (To, error) {
 	if !ok || err != nil || json.Unmarshal(b, &t) != nil {
 		return t, errors.New("code: not a code of an app")
 	}
-	t.Host, t.Backend = false, false // these are decided on the computer where it is used
+	t.Local, t.Host, t.Backend, t.Account, t.Private = "", false, false, "", false // these are decided on the computer where it is used
 	return t, t.Check()
+}
+
+var unsafe = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+
+// Folder on this computer, or a page in it, as something to open. The pages beside it can be reached too.
+func Local(at string) (To, error) {
+	at, err := filepath.Abs(strings.Trim(strings.TrimSpace(at), `"`))
+	if err != nil {
+		return To{}, err
+	}
+	s, err := os.Stat(at)
+	if err != nil {
+		return To{}, errors.New("there is nothing there")
+	}
+	t := To{Local: at, Ref: "local"}
+	if !s.IsDir() {
+		t.Local, t.Path = filepath.Split(at)
+	}
+	n := strings.Trim(unsafe.ReplaceAllString(filepath.Base(t.Local), "-"), "-.")
+	if n == "" {
+		n = "folder"
+	}
+	t.Repo = "local/" + n[:min(len(n), 90)]
+	return t, t.Check()
+}
+
+// Inside reads the code that travels in a copy of the program, which may be of a folder of this computer.
+func Inside(s string) (To, error) {
+	t, err := Decode(s)
+	if b, bad := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(s, prefix)); bad == nil && err == nil {
+		var all To
+		json.Unmarshal(b, &all)
+		t.Local = all.Local
+	}
+	return t, err
 }
 
 // ID names an app by what it opens: the same one asked for twice is one.
 func (t To) ID() string {
-	h := sha256.Sum256([]byte(strings.ToLower(t.Repo) + "\n" + t.Ref + "\n" + t.Path))
+	h := sha256.Sum256([]byte(strings.ToLower(t.Repo) + "\n" + t.Ref + "\n" + t.Path + t.Local))
 	return hex.EncodeToString(h[:5])
 }
 

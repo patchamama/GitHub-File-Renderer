@@ -26,6 +26,9 @@ func (s *Server) wanted(o opened) []string {
 	if b, err := os.ReadFile(s.wishes()); err == nil && json.Unmarshal(b, &w) == nil && w.Repo == o.to.Repo {
 		return w.Want
 	}
+	if o.to.Local != "" {
+		return nil // it is here already
+	}
 	if o.packs == nil {
 		return []string{"all"}
 	}

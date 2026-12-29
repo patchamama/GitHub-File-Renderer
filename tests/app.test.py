@@ -22,7 +22,7 @@ INDEX = {"groups": [{"id": "base", "title": {"en": "Base"}, "for": ["*"], "size"
 FILES = {
     "app.json": json.dumps({"title": "Chess", "entry": "index.html", "icon": "icon.svg", "packs": "packs/index.json.gz"}).encode(),
     "index.html": b"<!doctype html><title>Game</title><script src='data/a.js'></script><h1>Board</h1><a href='__app/settings'>settings</a>",
-    "docs/read.md": b"# A page\n\n![p](pic.svg)", "docs/pic.svg": b"<svg xmlns='http://www.w3.org/2000/svg'/>", "site/index.html": b"<h1>Published</h1>",
+    "docs/read.md": b"# A page\n\n![p](pic.svg)\n\n> [!NOTE]\n> read [the next](more/next.md)\n\n```js\nlet a // in the code\n```", "docs/more/next.md": b"# Next\n\n[the game](../../index.html)", "docs/tips.html": b"<a href='more/next.md'>md</a>", "docs/pic.svg": b"<svg xmlns='http://www.w3.org/2000/svg'/>", "site/index.html": b"<h1>Published</h1>",
     "icon.svg": b"<svg xmlns='http://www.w3.org/2000/svg'/>", "packs/index.json.gz": gzip.compress(json.dumps(INDEX).encode()),
     "packs/aaaaaaaaaaaa.gz": gzip.compress(PACK), "packs/bbbbbbbbbbbb.gz": gzip.compress(b"xyz"),
 }
@@ -48,8 +48,16 @@ class Hub(http.server.BaseHTTPRequestHandler):
         asked.append(path)
         if self.headers.get("Authorization") != "Bearer good":
             return self.answer(404)
+        if path == "/user":
+            return self.answer(200, b'{"login":"me"}')
+        if path == "/user/repos":
+            return self.answer(200, b'[{"full_name":"me/play","private":true,"description":"A game","default_branch":"main"},{"full_name":"me/other","default_branch":"main"}]')
+        if path == "/search/repositories":
+            return self.answer(200, b'{"items":[{"full_name":"you/found","default_branch":"main"}]}')
+        if path.startswith("/repos/me/play/git/trees/"):
+            return self.answer(200, json.dumps({"tree": [{"path": n, "type": "blob"} for n in FILES]}).encode())
         if path == "/repos/me/play":
-            return self.answer(200, b'{"default_branch":"main"}')
+            return self.answer(200, b'{"full_name":"me/play","private":true,"default_branch":"main"}')
         if path == "/repos/me/play/pages":
             return self.answer(200, b'{"build_type":"legacy","source":{"branch":"main","path":"/site"}}')
         if path.startswith("/repos/me/play/commits/"):
@@ -71,7 +79,7 @@ class Site(http.server.SimpleHTTPRequestHandler):
         if name == "core.js":
             body = body.replace(b"https://api.github.com", b"http://127.0.0.1:%d" % hub.server_port).replace(b"FRESH = 120000", b"FRESH = 0")
         self.send_response(200)
-        self.send_header("Content-Type", {".js": "text/javascript", ".html": "text/html"}.get(f.suffix, "application/octet-stream"))
+        self.send_header("Content-Type", {".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png"}.get(f.suffix, "application/octet-stream"))
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -109,16 +117,16 @@ class App(unittest.TestCase):
         self.context.close()
 
     def connect(self, address="me/play", token="good"):
-        self.page.click("#more summary")
+        self.page.click("#goAsk")
         self.page.fill("#address", address)
         self.page.fill("#token", token)
-        self.page.click("#go")
+        self.page.click("#askGo")
 
     def test_once_with_a_network_and_then_without(self):
         self.connect(token="bad")
         self.page.wait_for_function("document.getElementById('fail').textContent")
         self.page.fill("#token", "good")
-        self.page.click("#go")
+        self.page.click("#askGo")
         self.page.wait_for_url("**/app/*/index.html")
         self.assertEqual("Board", self.page.inner_text("h1"))
         self.assertEqual("from a pack", self.page.evaluate("window.said"))
@@ -127,7 +135,7 @@ class App(unittest.TestCase):
         self.context.set_offline(True)
         del asked[:]
         self.page.goto(HOME)
-        self.page.click(".card")
+        self.page.click("#cards .card")
         self.page.wait_for_url("**/app/*/index.html")
         self.assertEqual(["Board", "from a pack"], [self.page.inner_text("h1"), self.page.evaluate("window.said")])
         self.assertEqual("234", self.page.evaluate("fetch('data/sound.bin', { headers: { Range: 'bytes=2-4' } }).then((r) => r.text())"))
@@ -156,7 +164,7 @@ class App(unittest.TestCase):
 
     def test_a_qr_opens_it_and_the_installed_app_has_its_name(self):
         code = "app1." + base64.urlsafe_b64encode(json.dumps({"repo": "me/play", "ref": "main", "path": "", "token": "good"}).encode()).decode().rstrip("=")
-        self.page.wait_for_selector("#code")
+        self.page.click("#goScan")
         shot = self.page.evaluate("""(code) => { const q = qrcode(0, 'M'); q.addData('https://example.org/app/#' + code); q.make(); const c = document.createElement('canvas'), n = q.getModuleCount(), k = 6; c.width = c.height = (n + 8) * k; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.width); g.fillStyle = '#000';
           for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + 4) * k, (y + 4) * k, k, k); return c.toDataURL().split(',')[1]; }""", code)
         self.page.set_input_files("#file", {"name": "qr.png", "mimeType": "image/png", "buffer": base64.b64decode(shot)})
@@ -171,40 +179,95 @@ class App(unittest.TestCase):
         self.assertEqual("good", json.loads(base64.urlsafe_b64decode(self.page.input_value("#word")[5:] + "=="))["token"])
         self.page.click("#forgetLabel")
         self.page.click("#forget")
-        self.page.wait_for_selector("#ask:not([hidden])")
+        self.page.wait_for_selector("#home:not([hidden])")
         self.assertEqual([], self.page.evaluate("Core.apps()"))
 
     def test_a_link_with_a_code_waits_for_the_person(self):
         code = "app1." + base64.urlsafe_b64encode(json.dumps({"repo": "me/play", "ref": "main", "path": "", "token": "good"}).encode()).decode().rstrip("=")
-        self.page.wait_for_selector("#ask:not([hidden])")
+        self.page.wait_for_selector("#home:not([hidden])")
         del asked[:]
         self.page.goto(HOME + "#" + code)
         self.page.wait_for_function("document.getElementById('code').value")
         self.assertEqual([[], HOME], [asked, self.page.url])
-        self.page.click("#go")
+        self.page.click("#codeGo")
         self.page.wait_for_url("**/app/*/index.html")
 
     def test_several_apps_live_side_by_side(self):
         self.connect()
         self.page.wait_for_url("**/app/*/index.html")
         self.page.goto(HOME)
-        self.page.click("#add")
         self.connect("https://github.com/me/play/blob/main/docs/read.md")
         self.page.wait_for_url(re.compile(r"/view\.html\?"))
         self.page.wait_for_selector("h1")
         self.assertEqual("A page", self.page.inner_text("h1"))
-        self.assertIn("/docs/pic.svg", self.page.get_attribute("img", "src"))
+        self.assertIn("/docs/pic.svg", self.page.get_attribute(".md img", "src"))
+        self.assertEqual(["note", "in the code"], [self.page.get_attribute(".md .alert", "class").split()[1], self.page.inner_text(".hljs-comment").strip("/ ")])
+        self.page.click("text=the next")
+        self.page.wait_for_url("**/view.html?*next.md*")
+        self.page.click("text=the game")
+        self.page.wait_for_url("**/app/*/index.html")
+        self.assertEqual("Board", self.page.inner_text("h1"))
         self.page.goto(HOME)
-        self.page.wait_for_selector(".card >> nth=1")
-        self.assertEqual(["Chess", "read"], [c.inner_text().strip().splitlines()[-1] for c in self.page.query_selector_all(".card")])
+        self.page.wait_for_selector("#cards .card >> nth=1")
+        self.assertEqual(["Chess", "read"], [c.inner_text().strip().splitlines()[-1] for c in self.page.query_selector_all("#cards .card")])
+        self.assertEqual([], self.errors)
+
+    def test_the_repositories_of_an_account(self):
+        self.page.click("#goMine")
+        self.page.fill("#accountToken", "good")
+        self.page.click("#signGo")
+        self.page.wait_for_selector("#repoList li >> nth=1")
+        self.page.fill("#search", "game")
+        self.assertEqual(1, self.page.locator("#repoList li").count())
+        self.page.check("#everywhere")
+        self.page.wait_for_selector("text=you/found")
+        self.page.uncheck("#everywhere")
+        self.page.fill("#search", "")
+        self.page.click("text=me/play")
+        self.page.fill("#filter", "tips")
+        self.page.click("text=tips.html")
+        self.page.wait_for_url("**/docs/tips.html")
+        self.page.click("text=md")   # a page in HTML leads to one in Markdown
+        self.page.wait_for_url("**/view.html?*next.md*")
+        self.page.keyboard.press("Control+n")
+        self.page.wait_for_selector("#cards .card")
+        # its key is never in a QR: the app gets one of its own first
+        self.page.click(".gear")
+        self.page.click("#shareLabel")
+        self.page.click("#share")
+        self.page.wait_for_selector("#own:not([hidden])")
+        self.page.evaluate("window.open = (u) => { window.opened = u; }")
+        self.page.click("#ownMake")
+        self.assertIn("contents=read&pages=read&target_name=me", self.page.evaluate("window.opened"))
+        self.page.fill("#ownToken", "good")
+        self.page.click("#ownGo")
+        self.page.wait_for_selector("#qr svg")
+        self.assertEqual([], self.errors)
+
+    def test_looks_and_languages(self):
+        self.page.wait_for_selector("#examples .card")
+        self.assertEqual("en", self.page.get_attribute("html", "lang"))
+        self.assertEqual(2, self.page.locator("#examples .card").count())
+        for lang, word in (("es", "Ajustes"), ("de", "Einstellungen"), ("it", "Impostazioni"), ("pt", "Definições"), ("fr", "Réglages")):
+            if not self.page.is_visible("#prefs"):
+                self.page.click("#prefsGo")
+            self.page.select_option("#lang", lang)
+            self.assertEqual(word, self.page.inner_text("#prefsTitle"))
+        for n in range(8):
+            self.page.locator("#skins button").nth(n).click()
+            self.assertEqual(self.page.evaluate("LOOK.skins")[n], self.page.get_attribute("html", "data-skin"))
+        self.page.select_option("#mode", "dark")
+        self.page.reload()
+        self.page.wait_for_selector("#home:not([hidden])")
+        self.assertEqual(["fr", "sketch", "dark"], [self.page.get_attribute("html", k) for k in ("lang", "data-skin", "data-mode")])
         self.assertEqual([], self.errors)
 
     def test_what_a_private_repository_has_published(self):
-        self.page.click("#more summary")
+        self.page.click("#goAsk")
         self.page.check("#deploy")
         self.page.fill("#address", "me/play")
         self.page.fill("#token", "good")
-        self.page.click("#go")
+        self.page.click("#askGo")
         self.page.wait_for_url("**/app/*/site/index.html")
         self.assertEqual("Published", self.page.inner_text("h1"))
 

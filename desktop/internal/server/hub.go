@@ -24,8 +24,11 @@ type Hub struct {
 	Window *Server    // the one that shows the cards
 	Preset connect.To // the only repository that can be opened: just the key is asked for
 
-	mu   sync.Mutex
-	kids map[string]*kid
+	Single string // code of the only app of a copy of the program
+
+	mu      sync.Mutex
+	kids    map[string]*kid
+	clients map[string]*github.Client // of the accounts
 }
 
 type kid struct {
@@ -118,9 +121,13 @@ func (h *Hub) Address(k *kid) (string, error) {
 }
 
 // settings is the address of the page with the settings of an app, in the window of the cards.
-func (h *Hub) settings(s *Server) string {
+func (h *Hub) settings(s *Server, all bool) string {
 	id := strings.TrimPrefix(s.App.ID, h.Window.App.ID+"-")
-	return "http://" + h.Window.host + "/__app/open?k=" + url.QueryEscape(h.Window.key) + "&to=" + url.QueryEscape("/__app/web/connect.html?app="+id+"&settings")
+	to := "?app=" + id + "&settings"
+	if all {
+		to = "?all"
+	}
+	return "http://" + h.Window.host + "/__app/open?k=" + url.QueryEscape(h.Window.key) + "&to=" + url.QueryEscape("/__app/web/connect.html"+to)
 }
 
 // add opens a repository and puts it in the list.
@@ -179,7 +186,7 @@ func (h *Hub) Close() {
 
 // First is the address to begin with: the cards, or the app itself when the program is made for a single one.
 func (h *Hub) First(at string) string {
-	if list := h.Cards(); h.Preset.Repo != "" && len(list) == 1 {
+	if list := h.Cards(); (h.Preset.Repo != "" || h.Single != "") && len(list) == 1 {
 		ctx, stop := context.WithTimeout(context.Background(), 40*time.Second)
 		defer stop()
 		if k, err := h.Get(ctx, list[0].ID); err == nil && !k.waits() {
@@ -189,6 +196,21 @@ func (h *Hub) First(at string) string {
 		}
 	}
 	return at
+}
+
+// Open adds an app and gives the address of its window.
+func (h *Hub) Open(t connect.To) (string, error) {
+	ctx, stop := context.WithTimeout(context.Background(), 40*time.Second)
+	defer stop()
+	id, err := h.add(ctx, t)
+	if err != nil {
+		return "", err
+	}
+	k, err := h.Get(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	return h.Address(k)
 }
 
 // waits: its backend needs permission or is starting.
@@ -213,7 +235,7 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				list[i].Icon = "/__app/connect/icon?app=" + list[i].ID
 			}
 		}
-		reply(w, map[string]any{"apps": list, "preset": h.Preset.Repo != ""}, nil)
+		reply(w, map[string]any{"apps": list, "preset": h.Preset.Repo != "", "single": h.Single != "", "title": h.Window.App.Title}, nil)
 		return
 	case "icon":
 		for _, c := range h.Cards() {
@@ -232,6 +254,9 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.open(w, r, id)
 		return
 	}
+	if h.admin(w, r, what, id) {
+		return
+	}
 	k, err := h.Get(r.Context(), id)
 	if err != nil && !(what == "forget" && valid(id)) {
 		reply(w, nil, err)
@@ -243,11 +268,15 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		k.Server.mu.RLock()
 		defer k.Server.mu.RUnlock()
 		o := k.now
-		reply(w, map[string]any{"title": k.App.Title, "home": at, "asksBackend": o.manifest.Backend != nil && !o.to.Backend, "step": o.step, "fail": o.fail, "ready": o.manifest.Backend == nil || o.program != nil}, err)
+		reply(w, map[string]any{"title": k.App.Title, "home": at, "asksBackend": o.manifest.Backend != nil && !o.to.Backend, "private": o.to.Private, "local": o.to.Local != "", "own": o.to.Token != "", "repo": o.to.Repo, "ref": o.to.Ref, "path": o.to.Path, "step": o.step, "fail": o.fail, "ready": o.manifest.Backend == nil || o.program != nil}, err)
 	case "offline":
 		k.offline(w, r)
 	case "code":
-		if k.now.to.Token == "" { // the session of this computer is never handed over
+		if k.now.to.Local != "" {
+			reply(w, nil, &github.Error{Code: 422, Text: "a folder of this computer"})
+			return
+		}
+		if t := k.now.to.Token; t == "" && k.now.to.Private || strings.HasPrefix(t, "gh") && !strings.HasPrefix(t, "github_pat_") { // the session of this computer is never handed over
 			reply(w, nil, &github.Error{Code: 409, Text: "a code needs an app opened with its own key"})
 			return
 		}
@@ -279,8 +308,8 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (h *Hub) open(w http.ResponseWriter, r *http.Request, id string) {
 	var in struct {
-		Code, Address, Token        string
-		Host, Backend, Keep, Deploy bool
+		Code, Address, Token, Account, Local string
+		Host, Backend, Keep, Deploy, Single  bool
 	}
 	if r.Method != "POST" || json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in) != nil {
 		http.Error(w, "not from the app", http.StatusForbidden)
@@ -301,9 +330,19 @@ func (h *Hub) open(w http.ResponseWriter, r *http.Request, id string) {
 	var t connect.To
 	var err error
 	word := strings.TrimSpace(in.Code)
+	if in.Single {
+		word = h.Single
+	}
 	switch {
+	case in.Single:
+		t, err = connect.Inside(word)
+	case in.Local != "":
+		t, err = connect.Local(in.Local)
 	case strings.HasPrefix(word, "app1."):
-		if t, err = connect.Decode(word); err == nil && h.Preset.Repo != "" && !strings.EqualFold(t.Repo, h.Preset.Repo) {
+		if t, err = connect.Decode(word); err == nil && in.Account != "" {
+			t.Account = in.Account
+		}
+		if err == nil && h.Preset.Repo != "" && !strings.EqualFold(t.Repo, h.Preset.Repo) {
 			err = errors.New("code: of another app")
 		}
 	case h.Preset.Repo != "": // the program knows its repository: only the key is asked for
@@ -317,7 +356,7 @@ func (h *Hub) open(w http.ResponseWriter, r *http.Request, id string) {
 			in.Address = word
 		}
 		if t, err = connect.Address(in.Address); err == nil {
-			t.Token, t.Host, t.Deploy = strings.TrimSpace(in.Token), in.Host, in.Deploy
+			t.Token, t.Host, t.Deploy, t.Account = strings.TrimSpace(in.Token), in.Host, in.Deploy, in.Account
 		}
 	}
 	if err != nil {

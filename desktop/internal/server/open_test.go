@@ -28,7 +28,15 @@ func hub(t *testing.T, files map[string]string, commit *string) {
 		p := strings.TrimPrefix(r.URL.Path, "/repos/me/play")
 		switch {
 		case p == "":
-			w.Write([]byte(`{"default_branch":"main"}`))
+			w.Write([]byte(`{"full_name":"me/play","private":true,"default_branch":"main"}`))
+		case p == "/user":
+			w.Write([]byte(files["user"]))
+		case p == "/user/repos":
+			w.Write([]byte(files["repos"]))
+		case p == "/search/repositories":
+			w.Write([]byte(files["found"]))
+		case strings.HasPrefix(p, "/git/trees/") && files["tree"] != "":
+			w.Write([]byte(files["tree"]))
 		case p == "/pages":
 			w.Write([]byte(files["pages"]))
 		case strings.HasPrefix(p, "/commits/"):
@@ -118,7 +126,7 @@ func TestTheKeyIsAskedForOnceAndThenItIsTheApp(t *testing.T) {
 		t.Error("a bad key:", code)
 	}
 	id, own := enter(t, c, base, `{"address":"https://github.com/me/play","token":"good"}`)
-	if _, text, _ := ask(t, c, own+"/"); text != "one" {
+	if _, text, _ := ask(t, c, own+"/"); !strings.HasPrefix(text, "one") {
 		t.Error("shows", text)
 	}
 	if _, text, _ := ask(t, c, own+"/favicon.ico"); text != "icon" {
@@ -131,11 +139,11 @@ func TestTheKeyIsAskedForOnceAndThenItIsTheApp(t *testing.T) {
 		t.Error("an app can ask for the key:", code)
 	}
 	files["play/index.html"] = "two"
-	if _, text, _ := ask(t, c, own+"/play/index.html"); text != "one" {
+	if _, text, _ := ask(t, c, own+"/play/index.html"); !strings.HasPrefix(text, "one") {
 		t.Error("asked although the branch did not move:", text)
 	}
 	commit = "2"
-	if _, text, _ := ask(t, c, own+"/play/index.html"); text != "two" {
+	if _, text, _ := ask(t, c, own+"/play/index.html"); !strings.HasPrefix(text, "two") {
 		t.Error("kept an old version:", text)
 	}
 	if _, text, _ := ask(t, c, base+"/__app/connect/apps"); !strings.Contains(text, `"title":"Chess"`) || !strings.Contains(text, "icon?app="+id) {
@@ -173,10 +181,10 @@ func TestSeveralAppsDoNotSeeEachOther(t *testing.T) {
 	if a == b || one == two {
 		t.Fatal("the same app twice:", a, b, one, two)
 	}
-	if _, text, _ := ask(t, c, one+"/"); text != "whole" {
+	if _, text, _ := ask(t, c, one+"/"); !strings.HasPrefix(text, "whole") {
 		t.Error(text)
 	}
-	if _, text, _ := ask(t, c, two+"/"); text != "published" {
+	if _, text, _ := ask(t, c, two+"/"); !strings.HasPrefix(text, "published") {
 		t.Error(text)
 	}
 	if again, _ := enter(t, c, base, `{"address":"https://github.com/me/play/tree/main","token":"good"}`); again != a {
@@ -194,7 +202,7 @@ func TestAPresetAppAsksOnlyForItsKey(t *testing.T) {
 	ask(t, c, at)
 	base := "http://" + s.host
 	_, own := enter(t, c, base, `{"code":"good","address":"other/place"}`)
-	if _, text, _ := ask(t, c, own+"/"); text != "page" {
+	if _, text, _ := ask(t, c, own+"/"); !strings.HasPrefix(text, "page") {
 		t.Error(text)
 	}
 }

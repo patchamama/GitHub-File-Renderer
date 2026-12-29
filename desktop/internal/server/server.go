@@ -40,8 +40,9 @@ type Server struct {
 	First  string       // page of the viewer opened at the start; empty: what the app is for
 	Now    func() time.Time
 
-	Hub  *Hub   // the collection this app is part of, or that this window shows; nil: an app by itself
-	Lang string // of this computer: what is kept for use without a network
+	Resume string // the key of the version before, whose window is open
+	Hub    *Hub   // the collection this app is part of, or that this window shows; nil: an app by itself
+	Lang   string // of this computer: what is kept for use without a network
 
 	mu  sync.RWMutex // of App, Client, Files and now
 	now opened
@@ -114,6 +115,14 @@ func (s *Server) Start() (string, error) {
 	port := 20000 + int(h.Sum32()%20000)
 	var l net.Listener
 	var err error
+	for n := 0; s.Resume != "" && n < 40; n++ { // the version before is letting go of the port
+		if c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 200*time.Millisecond); err != nil {
+			break
+		} else {
+			c.Close()
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
 	for i := range 20 {
 		if l, err = net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port+i)); err == nil {
 			break
@@ -127,7 +136,10 @@ func (s *Server) Start() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	s.key, s.host = rand.Text(), l.Addr().String()
+	s.host = l.Addr().String()
+	if s.key = s.Resume; s.key == "" {
+		s.key = rand.Text()
+	}
 	s.last.Store(time.Now().Unix())
 	os.MkdirAll(Folder(s.App.ID), 0o700)
 	os.WriteFile(filepath.Join(Folder(s.App.ID), "open"), []byte(s.key), 0o600)
@@ -166,6 +178,9 @@ func (s *Server) home() string {
 	if s.collection() {
 		return "/__app/web/connect.html"
 	}
+	if s.Hub != nil && isText(s.App.Entry) {
+		return "/__app/web/view.html?file=" + url.QueryEscape(s.App.Entry)
+	}
 	if s.App.Entry != "" && isPage(s.App.Entry) && !s.App.Browse {
 		return "/" + (&url.URL{Path: s.App.Entry}).EscapedPath()
 	}
@@ -175,6 +190,11 @@ func (s *Server) home() string {
 func isPage(p string) bool {
 	e := strings.ToLower(path.Ext(p))
 	return e == ".html" || e == ".htm"
+}
+
+func isText(p string) bool {
+	e := strings.ToLower(path.Ext(p))
+	return e == ".md" || e == ".markdown"
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -249,7 +269,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		http.Redirect(w, r, s.Hub.settings(s), http.StatusSeeOther)
+		_, all := r.URL.Query()["all"]
+		http.Redirect(w, r, s.Hub.settings(s, all), http.StatusSeeOther)
 	case (p == "/favicon.ico" || p == "/__app/icon") && s.now.manifest.Icon != "":
 		s.file(w, r, s.App.Repo, s.App.Ref, path.Join(s.now.dir, s.now.manifest.Icon), false)
 	case strings.HasPrefix(p, "/__app/web/"):
@@ -282,7 +303,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.Extra.ServeHTTP(w, r)
-	case strings.HasPrefix(p, "/__app/") || s.App.Browse || !isPage(s.App.Entry):
+	case strings.HasPrefix(p, "/__app/") || s.Hub == nil && (s.App.Browse || !isPage(s.App.Entry)):
 		if p == "/" {
 			http.Redirect(w, r, s.home(), http.StatusSeeOther)
 			return
@@ -291,6 +312,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default: // an app that is a page: its repository is the site
 		if p == "/" {
 			http.Redirect(w, r, s.home(), http.StatusSeeOther)
+			return
+		}
+		if s.Hub != nil && isText(p) && r.Header.Get("Sec-Fetch-Dest") == "document" { // a link to a Markdown page, also from HTML
+			http.Redirect(w, r, "/__app/web/view.html?file="+url.QueryEscape(strings.TrimPrefix(p, "/")), http.StatusSeeOther)
 			return
 		}
 		s.file(w, r, s.App.Repo, s.App.Ref, strings.TrimPrefix(p, "/"), false)
@@ -403,6 +428,9 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request, repo, ref, name st
 	kind := Kind(name, b)
 	if inert { // the viewer builds the page itself, apart from this address
 		w.Header().Set("Content-Security-Policy", "sandbox")
+	}
+	if !inert && s.Hub != nil && !s.collection() && strings.HasPrefix(kind, "text/html") { // Ctrl+N and ten touches at the top: all the apps
+		b = append(append([]byte{}, b...), "\n<script src=\"/__app/web/keys.js\"></script>"...)
 	}
 	w.Header().Set("Content-Type", kind)
 	http.ServeContent(w, r, "", time.Time{}, strings.NewReader(string(b))) // answers parts of a video too

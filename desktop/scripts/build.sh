@@ -7,7 +7,7 @@ R=internal/build/runners
 for p in windows/amd64 windows/arm64 darwin/arm64 darwin/amd64 linux/amd64 linux/arm64; do
   os=${p%/*}; arch=${p#*/}; name=${os/darwin/macos}-$arch; flags="-s -w"
   [ "$os" = windows ] && flags="$flags -H windowsgui"
-  GOOS=$os GOARCH=$arch go build -trimpath -ldflags "$flags" -o "$R/$name" ./cmd/runner
+  GOOS=$os GOARCH=$arch go build -trimpath -ldflags "$flags -X github-file-renderer/internal/self.Version=${VERSION:-0.0.0}" -o "$R/$name" ./cmd/runner
   gzip -9nf "$R/$name"
 done
 mkdir -p dist

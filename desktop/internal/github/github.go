@@ -11,11 +11,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +36,7 @@ var (
 type Client struct {
 	Token string
 	Cache string
+	Local string          // a folder of this computer in place of GitHub
 	Clock func(time.Time) // told the date GitHub gives with every answer
 
 	mu sync.RWMutex // of Token, which the generator changes while it runs
@@ -188,6 +192,9 @@ func (c *Client) Repos(ctx context.Context) ([]Repo, error) {
 
 // Repo describes one repository.
 func (c *Client) Repo(ctx context.Context, name string) (Repo, error) {
+	if c.Local != "" {
+		return Repo{Name: name, Branch: "local"}, nil
+	}
 	var r Repo
 	return r, c.json(ctx, API+"/repos/"+escape(name), &r)
 }
@@ -206,6 +213,22 @@ func (c *Client) Pages(ctx context.Context, name string) (branch, dir string, er
 
 // Tree lists every file and folder; short is true when GitHub left some out.
 func (c *Client) Tree(ctx context.Context, repo, ref string) (entries []Entry, short bool, err error) {
+	if c.Local != "" {
+		err = filepath.WalkDir(c.Local, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			if len(entries) >= 20000 {
+				short = true
+				return filepath.SkipAll
+			}
+			if rel, err := filepath.Rel(c.Local, p); err == nil && rel != "." {
+				entries = append(entries, Entry{Path: filepath.ToSlash(rel), Dir: d.IsDir()})
+			}
+			return nil
+		})
+		return entries, short, err
+	}
 	var t struct {
 		Truncated bool
 		Tree      []struct {
@@ -227,6 +250,9 @@ func (c *Client) Tree(ctx context.Context, repo, ref string) (entries []Entry, s
 // File reads a file. The folder of the cache answers while the branch has not moved; after that GitHub is asked whether the
 // file changed, and without a network the kept one is good enough.
 func (c *Client) File(ctx context.Context, repo, ref, path string) ([]byte, error) {
+	if c.Local != "" {
+		return c.local(path)
+	}
 	keep, now, kept, etag := "", "", []byte(nil), ""
 	if c.Cache != "" {
 		h := sha256.Sum256([]byte(repo + "\n" + ref + "\n" + path))
@@ -312,6 +338,122 @@ func (c *Client) Archive(ctx context.Context, repo, ref string, want func(string
 			tick(len(files), total)
 		}
 	}
+}
+
+// local reads from the folder of this computer and never from outside it, not even through a link.
+func (c *Client) local(name string) ([]byte, error) {
+	r, err := os.OpenRoot(c.Local)
+	if err != nil {
+		return nil, &Error{404, "Not Found"}
+	}
+	defer r.Close()
+	f, err := r.Open(filepath.FromSlash(name))
+	if err != nil {
+		return nil, &Error{404, "Not Found"}
+	}
+	defer f.Close()
+	if s, err := f.Stat(); err != nil || !s.Mode().IsRegular() {
+		return nil, &Error{404, "Not Found"}
+	}
+	return io.ReadAll(f)
+}
+
+// Search looks for repositories by name in all of GitHub.
+func (c *Client) Search(ctx context.Context, word string) ([]Repo, error) {
+	var d struct{ Items []Repo }
+	if word == "" {
+		return []Repo{}, nil
+	}
+	if strings.Contains(word, "/") && !strings.Contains(word, " ") { // owner/name
+		if r, err := c.Repo(ctx, word); err == nil {
+			return []Repo{r}, nil
+		}
+		word = strings.Replace(word, "/", " ", 1)
+	}
+	err := c.json(ctx, API+"/search/repositories?per_page=50&q="+url.QueryEscape(word+" in:name"), &d)
+	return d.Items, err
+}
+
+// HostTokens gives the access Git and the GitHub CLI have on this computer, one for each account. With asking they may show
+// their own window to sign in; without it they only say what they have.
+func HostTokens(ctx context.Context, asking bool) []string {
+	var out []string
+	add := func(t string) {
+		if t = strings.TrimSpace(t); t != "" && !slices.Contains(out, t) {
+			out = append(out, t)
+		}
+	}
+	if t, err := HostToken(ctx); err == nil {
+		add(t)
+	}
+	users := []string{}
+	short, stop := context.WithTimeout(ctx, 15*time.Second)
+	defer stop()
+	if b, err := quiet.Hide(exec.CommandContext(short, "git", "credential-manager", "github", "list")).Output(); err == nil {
+		users = append(users, strings.Fields(string(b))...)
+	}
+	for _, u := range users {
+		add(gitToken(ctx, u, false))
+	}
+	if len(users) == 0 {
+		add(gitToken(ctx, "", asking && len(out) == 0))
+	}
+	return out
+}
+
+// HostUsers names the accounts this computer has, without reading any key.
+func HostUsers(ctx context.Context) []string {
+	ctx, stop := context.WithTimeout(ctx, 8*time.Second)
+	defer stop()
+	if b, err := quiet.Hide(exec.CommandContext(ctx, "git", "credential-manager", "github", "list")).Output(); err == nil && len(strings.Fields(string(b))) > 0 {
+		return strings.Fields(string(b))
+	}
+	if os.Getenv("GITHUB_TOKEN") != "" || os.Getenv("GH_TOKEN") != "" {
+		return []string{"GitHub"}
+	}
+	base := os.Getenv("GH_CONFIG_DIR")
+	if base == "" {
+		d, _ := os.UserConfigDir()
+		if base = filepath.Join(d, "gh"); runtime.GOOS == "windows" {
+			base = filepath.Join(d, "GitHub CLI")
+		} else if home, err := os.UserHomeDir(); err == nil && runtime.GOOS == "darwin" {
+			base = filepath.Join(home, ".config", "gh")
+		}
+	}
+	if s, err := os.Stat(filepath.Join(base, "hosts.yml")); err == nil && s.Size() > 4 {
+		return []string{"GitHub CLI"}
+	}
+	return []string{}
+}
+
+// gitToken asks Git for the key it uses with GitHub.
+func gitToken(ctx context.Context, user string, asking bool) string {
+	limit := 15 * time.Second
+	if asking {
+		limit = 5 * time.Minute
+	}
+	ctx, stop := context.WithTimeout(ctx, limit)
+	defer stop()
+	c := quiet.Hide(exec.CommandContext(ctx, "git", "credential", "fill"))
+	text := "protocol=https\nhost=github.com\n"
+	if user != "" {
+		text += "username=" + user + "\n"
+	}
+	c.Stdin = strings.NewReader(text + "\n")
+	c.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	if !asking {
+		c.Env = append(c.Env, "GCM_INTERACTIVE=never", "GIT_ASKPASS=", "SSH_ASKPASS=")
+	}
+	b, err := c.Output()
+	if err != nil {
+		return ""
+	}
+	for _, l := range strings.Split(string(b), "\n") {
+		if p, ok := strings.CutPrefix(strings.TrimSpace(l), "password="); ok {
+			return p
+		}
+	}
+	return ""
 }
 
 // HostToken is the access this computer already has: GITHUB_TOKEN, GH_TOKEN or the session of the GitHub CLI. Asked for only

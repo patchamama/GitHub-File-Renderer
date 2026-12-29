@@ -14,7 +14,7 @@ Scan a QR code, and it opens with its own name and icon. After the first time it
 [**Open the web app**](https://patchamama.github.io/GitHub-File-Renderer/app/) · [**Download**](https://github.com/patchamama/GitHub-File-Renderer/releases/latest) · [**Quick viewer**](https://patchamama.github.io/GitHub-File-Renderer/)
 
 <table><tr>
-<td><img src=".github/pictures/add.png" width="190" alt="Adding an app with a QR code"></td>
+<td><img src=".github/pictures/settings.png" width="190" alt="Settings with eight looks and six languages"></td>
 <td><img src=".github/pictures/cards.png" width="190" alt="A card for each app"></td>
 <td><img src=".github/pictures/website.png" width="190" alt="A website opened as an app"></td>
 <td><img src=".github/pictures/markdown.png" width="190" alt="A Markdown guide opened as an app"></td>
@@ -24,13 +24,15 @@ Scan a QR code, and it opens with its own name and icon. After the first time it
 
 ## What it does
 
-- 📷 **Opens with a QR code.** It holds the address of the repository and a read-only key. The camera of any phone reads it.
-- 🗂 **Many apps, one place.** Each has its card, its settings and, on computers, its own Python backend if it brings one.
+- 🚀 **Starts with something to open.** Two examples, your own repositories, a QR code, an address, or a page of your computer.
+- 🔎 **Browses your repositories.** With the account that Git or the GitHub CLI already use on the computer, or with a key. Search by name, also in all of GitHub, and pick any HTML or Markdown page.
+- 📷 **Opens with a QR code.** It holds the address of the repository and a read-only key.
+- 📦 **Turns an app into its own program.** A copy that opens only that app, ready to give away. On phones, its own icon.
 - ✈️ **Works offline.** The first visit keeps what the app needs. New versions arrive when there is a network.
-- 🔒 **Private repositories.** The key stays on the device and goes only to `api.github.com`.
-- 🌍 **Published sites.** It finds what a repository has on GitHub Pages, also when the repository is private.
-- 🎒 **Portable.** On computers there is nothing to install, and everything can travel on a USB stick.
-- 📝 **Websites and Markdown,** with their pictures, links, styles and scripts.
+- 📝 **Reads Markdown as GitHub does.** Contents, alerts, tables, task lists and colored code, with pictures and links that lead on to other pages.
+- 🗂 **Serves any page properly.** An internal server instead of `file://`, so scripts, styles and data load. Python backends too, on computers.
+- 🎨 **Eight looks** (minimalist, iOS, Android, Mac OS X, Windows 95, Windows 2000, sketch, your own), light and dark, in six languages.
+- 🎒 **Portable and up to date.** Nothing to install, it fits on a USB stick, and it asks before updating itself.
 
 ## Get it
 
@@ -43,22 +45,27 @@ Scan a QR code, and it opens with its own name and icon. After the first time it
 | 🤖 **Android 8+** | [`APK`](https://github.com/patchamama/GitHub-File-Renderer/releases/latest/download/apps-android.apk) |
 | 📱 **iPhone, iPad** | Open the web app in Safari, then *Share* → *Add to Home Screen*, and scan the code inside it |
 
-The programs have no paid certificate. The first time, on Windows choose *More info* → *Run anyway*; on macOS, *System Settings* → *Privacy & Security* → *Open Anyway*. They use the Edge, Chrome or other browser of the computer for their window.
+The programs have no paid certificate. The first time, on Windows choose *More info* → *Run anyway*; on macOS, *System Settings* → *Privacy & Security* → *Open Anyway*. Their window uses Chromium, Chrome, Brave, Firefox or another browser of the computer, in that order; the settings let you choose.
 
-## Try it in a minute
+## Use it
 
-Open the web app, choose *I have the address of a repository* and press one of the examples, or paste:
-
-| Example | Address |
+| To open | Choose |
 |---|---|
-| Website with menu, pictures and scripts | `https://github.com/patchamama/GitHub-File-Renderer/tree/main/examples/web` |
-| Markdown guide with pictures and links | `https://github.com/patchamama/GitHub-File-Renderer/blob/main/examples/markdown/README.md` |
+| A repository of yours | *My repositories*, then the page |
+| Something you were given | *Scan a QR code*, with the camera or from a picture |
+| Any repository | *Address and key*. The key is only for private ones |
+| A page of your computer | *A page of this computer*, or drop the file on the program |
+
+In an app, **Ctrl+N**, or ten touches at the top of the screen, bring all the apps back.
 
 ## Give your app to somebody
 
-1. Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) for **that one repository**, with *Contents: Read-only* and an expiry date.
-2. Add the app once with its address and the token.
-3. Open its settings (⚙) → *Give it to somebody else*. Send the QR code.
+In the menu of its card (⋯):
+
+- *Give it to somebody else* shows its QR code.
+- *Make it a program of its own* puts a copy on the desktop that opens only that app.
+
+If the app is open with your account, it first needs a key of its own, because the one of your account is never given away. The program opens GitHub with everything filled in: read-only, for one year. There you choose the repository, press *Generate token* and copy it; back in the program it is put in its place. GitHub offers no way to create such a key without that step.
 
 > [!IMPORTANT]
 > The QR code **contains the key**. Whoever has it can read the repository until you revoke the token on GitHub.
@@ -118,9 +125,18 @@ Unpack and open. All that is saved stays in the folder `Apps-data` beside the pr
 </details>
 
 <details>
-<summary><b>A program for one repository only</b></summary>
+<summary><b>Accounts and keys</b></summary>
 
-`app-maker`, in the [release](https://github.com/patchamama/GitHub-File-Renderer/releases/latest), makes programs with your name and picture for a single repository. The files go inside, or are read from GitHub with a key inside or typed by each person.
+- *Use the accounts of this computer* asks Git Credential Manager and the GitHub CLI. Their key is not copied: it is asked for each time. If Git has no account, it may open its own window to sign in.
+- GitHub no longer accepts a password in its API, so an account is added with a key, never with user and password.
+- Keys and accounts are kept in `Apps-data/config`, or in the folder of your user.
+
+</details>
+
+<details>
+<summary><b>Programs with the files inside</b></summary>
+
+`app-maker`, in the [release](https://github.com/patchamama/GitHub-File-Renderer/releases/latest), makes programs for every system at once that carry the files of a repository inside, with your picture and an expiry date.
 
 </details>
 
@@ -141,7 +157,7 @@ Unpack and open. All that is saved stays in the folder `Apps-data` beside the pr
 ```bash
 npm install && npm run dev                 # the quick viewer
 npm run build                              # everything GitHub Pages serves, in docs/
-node scripts/sync-app.mjs                  # after changing desktop/web/connect.*, shared with the web app
+node scripts/sync-app.mjs                  # after changing desktop/web/, shared with the web app
 python tests/app.test.py                   # web app, online and offline (Playwright)
 (cd desktop && go test ./...)              # program for computers
 bash desktop/scripts/release.sh 2.1.0      # its files, in desktop/release/
@@ -151,7 +167,7 @@ bash desktop/scripts/release.sh 2.1.0      # its files, in desktop/release/
 |---|---|
 | `src/` | Quick viewer: React, TypeScript, Vite, Tailwind |
 | `public/app/` | Web app: service worker, IndexedDB, no libraries but the QR and Markdown readers |
-| `desktop/` | Program for computers and app maker: Go, standard library only |
+| `desktop/` | Program for computers and app maker: Go, standard library only. `desktop/web/` is the page all of them share |
 | `mobile/` | Android (Java) and iOS (Swift) windows for the web app |
 | `examples/` | The examples above |
 

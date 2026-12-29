@@ -3,52 +3,85 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>App</title>
-<link rel="icon" href="data:,">
-<style>
-  :root { color-scheme: light dark; --back: #f4f5f7; --card: #fff; --ink: #1c2230; --soft: #5b6474; --line: #c9cfda; --go: #1d5fd1; --bad: #b3261e; }
-  @media (prefers-color-scheme: dark) { :root { --back: #14171c; --card: #1d222a; --ink: #eef1f6; --soft: #a5afbf; --line: #3b4452; --go: #3d7ff0; --bad: #ff8a80; } }
-  * { box-sizing: border-box; } body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; background: var(--back); color: var(--ink); font: 17px/1.5 system-ui, sans-serif; }
-  main { width: min(100%, 460px); padding: 28px; border-radius: 16px; background: var(--card); box-shadow: 0 10px 40px #0002; } h1 { margin: 0 0 6px; font-size: 24px; line-height: 1.25; } p { margin: 0 0 18px; color: var(--soft); }
-  label { display: block; margin: 0 0 14px; font-weight: 600; } input:not([type=checkbox]), textarea { display: block; width: 100%; margin-top: 5px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 9px; background: transparent; color: inherit; font: inherit; font-weight: 400; } textarea { height: 6em; font: 13px/1.4 ui-monospace, monospace; word-break: break-all; }
-  label.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; } label.check input { margin-top: 6px; width: 18px; height: 18px; flex: none; } small { display: block; font-weight: 400; color: var(--soft); font-size: 14px; }
-  button { font: inherit; border: 0; border-radius: 9px; padding: 11px 18px; min-height: 46px; cursor: pointer; } button.go { width: 100%; background: var(--go); color: #fff; font-weight: 600; } button:disabled { opacity: .55; cursor: default; } .plain { background: none; color: var(--go); padding: 8px 0; min-height: 0; text-decoration: underline; }
-  details { margin: 16px 0 0; border-top: 1px solid var(--line); padding-top: 12px; } summary { cursor: pointer; color: var(--soft); } details > :nth-child(2) { margin-top: 14px; } #fail { margin: 14px 0 0; color: var(--bad); } #fail:empty { display: none; } [hidden] { display: none !important; } :focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
-  progress { width: 100%; height: 10px; accent-color: var(--go); } #groups label { margin: 0 0 8px; } #groups small { display: inline; } #early { margin-top: 18px; }
-  main.wide { width: min(100%, 860px); } ul { list-style: none; margin: 18px 0 22px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 14px; }
-  li { position: relative; } .card { width: 100%; min-height: 172px; padding: 16px 12px; display: flex; flex-direction: column; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 14px; background: none; color: inherit; font-weight: 600; text-align: center; overflow-wrap: anywhere; } .card:hover { border-color: var(--go); } .card img, .card i { width: 84px; height: 84px; border-radius: 18px; object-fit: cover; flex: none; } .card i { display: grid; place-items: center; background: var(--go); color: #fff; font: 700 36px system-ui; }
-  .gear { position: absolute; top: 4px; right: 4px; min-height: 40px; width: 40px; padding: 0; border-radius: 50%; background: none; color: var(--soft); font-size: 19px; } video { width: 100%; border-radius: 12px; background: #000; } #qr { background: #fff; padding: 14px; border-radius: 12px; margin-bottom: 10px; } #qr svg { display: block; width: 100%; height: auto; } #scanRow { margin-bottom: 18px; text-align: center; } #examples { margin: 4px 0 0; }
-  .wait { height: 6px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--go), transparent) 0 0 / 50% 100% no-repeat var(--line); animation: go 1.4s linear infinite; } @keyframes go { from { background-position: -100% 0; } to { background-position: 200% 0; } } @media (prefers-reduced-motion: reduce) { .wait { animation: none; } }
-</style>
+<title>Apps</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="connect.css">
+<script src="look.js"></script>
 </head>
 <body>
+<header id="bar"><button id="logo" type="button"><img src="icon.svg" alt="" width="34" height="34"><span id="brand">Apps</span></button><span class="space"></span><button id="prefsGo" class="round" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button></header>
+<p id="news" hidden role="status"><span id="newsText"></span> <button id="newsGo" class="go" type="button"></button> <button id="newsNo" class="plain" type="button"></button></p>
 <main id="main">
-  <section id="home" hidden><h1 id="homeTitle"></h1><ul id="cards"></ul><button class="go" id="add" type="button"></button></section>
-  <form id="ask" hidden>
-    <h1 id="title"></h1><p id="lead"></p>
-    <div id="scanRow"><button class="go" id="scan" type="button"></button><button class="plain" id="picture" type="button"></button><input id="file" type="file" accept="image/*" hidden></div>
-    <div id="camera" hidden><video id="video" muted playsinline></video><button class="plain" id="scanStop" type="button"></button></div>
-    <label><span id="codeLabel"></span><input id="code" type="password" autocomplete="off" spellcheck="false"></label>
-    <details id="more"><summary id="moreLabel"></summary>
-      <label><span id="addressLabel"></span><input id="address" autocomplete="off" spellcheck="false" inputmode="url" placeholder="owner/name"><small id="addressHelp"></small></label>
-      <label><span id="tokenLabel"></span><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"><small id="tokenHelp"></small></label>
-      <label class="check"><input id="deploy" type="checkbox"><span><span id="deployLabel"></span><small id="deployHelp"></small></span></label>
-      <label class="check" id="hostRow" hidden><input id="host" type="checkbox"><span id="hostLabel"></span></label>
-      <p id="examples"><span id="examplesLabel"></span> <button class="plain" type="button" data-try="patchamama/GitHub-File-Renderer/tree/main/examples/web">Web</button> · <button class="plain" type="button" data-try="patchamama/GitHub-File-Renderer/blob/main/examples/markdown/README.md">Markdown</button></p>
-    </details>
-    <br><button class="go" id="go"></button> <button class="plain" id="back" type="button" hidden></button>
-    <p id="fail" role="alert"></p>
+  <section id="home" hidden>
+    <div id="mineBox"><h1 id="homeTitle"></h1><ul id="cards" class="cards"></ul></div>
+    <div id="exBox"><h2><span id="exTitle"></span> <button id="exHide" class="plain" type="button"></button></h2><ul id="examples" class="cards"></ul></div>
+    <h2 id="addHead"></h2>
+    <ul id="ways" class="ways">
+      <li id="mineWay"><button type="button" id="goMine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2Zm0 14a2 2 0 0 1 2-2h12M9 8h6"/></svg><b id="mineLabel"></b><small id="mineText"></small></button></li>
+      <li><button type="button" id="goScan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4m6 0h4a1 1 0 0 1 1 1v4m0 6v4a1 1 0 0 1-1 1h-4m-6 0H5a1 1 0 0 1-1-1v-4M8 8h3v3H8zm5 5h3v3h-3zm0-5h3M8 16h2"/></svg><b id="scanLabel"></b><small id="scanText"></small></button></li>
+      <li><button type="button" id="goAsk"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="4"/><path d="m11 11 8-8m-3 3 3 3"/></svg><b id="askLabel"></b><small id="askText"></small></button></li>
+      <li id="localWay"><button type="button" id="goLocal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/></svg><b id="localLabel"></b><small id="localText"></small></button></li>
+    </ul>
+  </section>
+  <section id="scanner" class="sheet" hidden>
+    <h1 id="scanTitle"></h1>
+    <video id="video" muted playsinline hidden></video>
+    <p id="scanFail" role="alert"></p>
+    <button class="go" id="picture" type="button"></button><input id="file" type="file" accept="image/*" hidden>
+    <form id="codeForm"><label><span id="codeLabel"></span><input id="code" type="password" autocomplete="off" spellcheck="false"></label><button class="go" id="codeGo"></button></form>
+    <button class="plain back" type="button"></button>
+  </section>
+  <form id="ask" class="sheet" hidden>
+    <h1 id="askTitle"></h1><p id="askLead"></p>
+    <label id="whereRow"><span id="whereLabel"></span><input id="address" autocomplete="off" spellcheck="false" inputmode="url" placeholder="owner/name"><small id="whereHelp"></small></label>
+    <label><span id="keyLabel"></span><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"><small id="keyHelp"></small></label>
+    <p><button class="plain" id="makeOne" type="button"></button></p>
+    <label class="check" id="deployRow"><input id="deploy" type="checkbox"><span><span id="deployLabel"></span><small id="deployText"></small></span></label>
+    <p id="fail" class="bad" role="alert"></p>
+    <button class="go" id="askGo"></button> <button class="plain back" type="button"></button>
   </form>
-  <form id="allow" hidden><h1 id="allowTitle"></h1><p id="allowText"></p><button class="go" id="allowGo"></button><button class="plain" id="allowNo" type="button"></button></form>
-  <section id="wait" hidden role="status"><h1 id="waitTitle"></h1><p id="waitText"></p><div class="wait"></div><button class="go" id="early" type="button" hidden></button></section>
-  <section id="settings" hidden><h1 id="setTitle"></h1><button class="go" id="setOpen"></button><button class="plain" id="install" type="button" hidden></button>
-    <details id="offline"><summary id="offLabel"></summary><p id="offText"></p><div id="groups"></div><progress id="bar" hidden></progress><p id="offState" role="status"></p><button class="plain" id="offGo" type="button"></button></details>
-    <details><summary id="shareLabel"></summary><p id="shareText"></p><div id="shared" hidden><div id="qr"></div><textarea id="word" readonly></textarea></div><p id="shareFail"></p><button class="plain" id="share" type="button"></button></details>
-    <details><summary id="forgetLabel"></summary><p id="forgetText"></p><button class="plain" id="forget" type="button"></button></details>
-    <p><button class="plain" id="all" type="button"></button></p></section>
+  <section id="sign" class="sheet" hidden>
+    <h1 id="signTitle"></h1>
+    <div id="systemBox"><button class="go" id="system" type="button"></button><p id="systemText"></p></div>
+    <form id="signForm"><h2 id="withKey"></h2><label><span id="accountKey"></span><input id="accountToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label><p><button class="plain" id="makeAll" type="button"></button></p><button class="go" id="signGo"></button></form>
+    <p id="signFail" class="bad" role="alert"></p>
+    <button class="plain back" type="button"></button>
+  </section>
+  <section id="repos" hidden>
+    <button class="plain back" type="button"></button>
+    <div class="row"><h1 id="reposTitle"></h1><span class="space"></span><select id="account"></select><button class="plain" id="signMore" type="button">+</button><button class="plain" id="signOut" type="button"></button></div>
+    <div class="row"><input id="search" type="search" autocomplete="off" spellcheck="false"><label class="check"><input id="everywhere" type="checkbox"><span id="allLabel"></span></label></div>
+    <p id="reposState" role="status"></p><ul id="repoList" class="list"></ul>
+  </section>
+  <section id="tree" hidden>
+    <button class="plain" id="treeBack" type="button"></button>
+    <h1 id="treeTitle"></h1><p id="treeAbout"></p>
+    <div class="row"><button class="go" id="whole" type="button"></button><button id="published" type="button"></button></div>
+    <h2 id="filesLabel"></h2><input id="filter" type="search" autocomplete="off" spellcheck="false">
+    <p id="treeState" role="status"></p><ul id="fileList" class="list"></ul>
+  </section>
+  <form id="allow" class="sheet" hidden><h1 id="allowTitle"></h1><p id="allowText"></p><button class="go" id="allowGo"></button> <button class="plain" id="allowNo" type="button"></button></form>
+  <section id="wait" class="sheet" hidden role="status"><h1 id="waitTitle"></h1><p id="waitText"></p><div class="wait"></div><button class="go" id="early" type="button" hidden></button><p><button class="plain back" type="button"></button></p></section>
+  <section id="settings" class="sheet" hidden><h1 id="setTitle"></h1><button class="go" id="setOpen" type="button"></button>
+    <details id="aloneBox"><summary id="aloneLabel"></summary><p id="aloneText"></p><button id="alone" type="button"></button><p id="aloneState" role="status"></p></details>
+    <details id="offline"><summary id="offLabel"></summary><p id="offText"></p><div id="groups"></div><progress id="bar2" hidden></progress><p id="offState" role="status"></p><button id="offGo" type="button"></button></details>
+    <details id="shareBox"><summary id="shareLabel"></summary><p id="shareText"></p><div id="shared" hidden><div id="qr"></div><textarea id="word" readonly></textarea></div><button id="share" type="button"></button>
+      <form id="own" hidden><h2 id="ownTitle"></h2><p id="ownText"></p><button class="go" id="ownMake" type="button"></button><label><span id="ownPaste"></span><input id="ownToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label><button id="ownGo"></button></form><p id="shareFail" class="bad" role="alert"></p></details>
+    <details><summary id="forgetLabel"></summary><p id="forgetText"></p><button id="forget" type="button"></button></details>
+    <button class="plain back" type="button"></button></section>
+  <section id="prefs" class="sheet" hidden><h1 id="prefsTitle"></h1>
+    <label><span id="langLabel"></span><select id="lang"></select></label>
+    <label><span id="modeLabel"></span><select id="mode"></select></label>
+    <fieldset><legend id="skinLabel"></legend><div id="skins"></div></fieldset>
+    <div id="own2" hidden><label><span id="accentLabel"></span><input id="accent" type="color"></label><label><span id="radiusLabel"></span><input id="radius" type="range" min="0" max="28"></label><label><span id="fontLabel"></span><select id="font"></select></label></div>
+    <label id="browserRow"><span id="browserLabel"></span><select id="browser"></select><small id="browserText"></small></label>
+    <p><button class="plain" id="exShow" type="button"></button></p>
+    <div class="row"><span id="version"></span><button id="check" type="button"></button></div><p id="checkState" role="status"></p>
+    <button class="plain back" type="button"></button></section>
 </main>
 <script src="qr-read.js"></script>
 <script src="qr-write.js"></script>
+<script src="words.js"></script>
 <script src="connect.js"></script>
 </body>
 </html>

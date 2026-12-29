@@ -1,0 +1,43 @@
+/* A Markdown page as GitHub shows it: ?file=docs/read.md (in the web app also ?app=ID). Pictures, sounds and links are found from
+   the place of the file; a link to another Markdown page opens here, one to HTML opens that page. */
+(function () {
+  'use strict';
+  var q = new URLSearchParams(location.search), app = q.get('app'), file = q.get('file') || 'README.md', root = new URL(app ? 'app/' + app + '/' : '/', location.href).href;
+  function path(p) { return p.split('/').map(encodeURIComponent).join('/'); }
+  function here(p) { return location.pathname + '?' + (app ? 'app=' + app + '&' : '') + 'file=' + encodeURIComponent(p); }
+  var at = root + path(file), page = document.getElementById('page'), look = {}; try { look = JSON.parse(localStorage.getItem('look')) || {}; } catch (e) { /* private window */ } if (look.mode) document.documentElement.dataset.mode = look.mode;
+  var ICON = { note: 'ℹ', tip: '💡', important: '❗', warning: '⚠', caution: '⛔' };
+  function slug(s, used) { var a = s.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-'), n = used[a]; used[a] = (n || 0) + 1; return n ? a + '-' + n : a; }
+  function parts(text) {   // the data at the top of some pages is shown as a table, as GitHub does
+    var m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text); if (!m) return [null, text]; return [m[1].split(/\r?\n/).map(function (l) { return /^([\w-]+):\s*(.*)$/.exec(l); }).filter(Boolean), text.slice(m[0].length)];
+  }
+  function paint(text) {
+    var p = parts(text), used = {}, list = document.getElementById('list');
+    page.innerHTML = DOMPurify.sanitize(marked.parse(p[1], { gfm: true }), { ADD_ATTR: ['target', 'align', 'width', 'height'], FORBID_TAGS: ['style', 'form'] });
+    if (p[0] && p[0].length) { var tb = document.createElement('table'), a = tb.insertRow(), b = tb.insertRow(); p[0].forEach(function (x) { var h = document.createElement('th'); h.textContent = x[1]; a.append(h); b.insertCell().textContent = x[2].replace(/^["']|["']$/g, ''); }); page.prepend(tb); }
+    page.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(function (h) {
+      if (!h.id) h.id = slug(h.textContent, used); var l = document.createElement('a'); l.className = 'anchor'; l.href = '#' + h.id; l.setAttribute('aria-label', h.textContent);
+      if (/H[123]/.test(h.tagName)) { var i = document.createElement('li'), k = document.createElement('a'); k.href = '#' + h.id; k.textContent = h.textContent; i.className = h.tagName; i.append(k); list.append(i); } h.append(l);
+    });
+    document.getElementById('toc').hidden = list.children.length < 3;
+    page.querySelectorAll('blockquote').forEach(function (b) { var f = b.querySelector('p'), m = f && /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i.exec(f.textContent); if (!m) return; var k = m[1].toLowerCase(), t = document.createElement('p'); f.innerHTML = f.innerHTML.replace(/^\s*\[![A-Z]+\]\s*(<br>)?/i, ''); t.className = 'mark'; t.textContent = ICON[k] + ' ' + k[0].toUpperCase() + k.slice(1); b.className = 'alert ' + k; b.prepend(t); });
+    page.querySelectorAll('pre code').forEach(function (c) {
+      var m = /language-([\w+#-]+)/.exec(c.className), n = m && m[1], h = window.hljs; try { if (h) c.innerHTML = n && h.getLanguage(n) ? h.highlight(c.textContent, { language: n }).value : n ? c.innerHTML : h.highlightAuto(c.textContent).value; } catch (e) { /* plain is good enough */ }
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = '⧉'; b.setAttribute('aria-label', 'Copy'); b.onclick = function () { navigator.clipboard.writeText(c.textContent).then(function () { b.textContent = '✓'; setTimeout(function () { b.textContent = '⧉'; }, 1500); }); }; c.parentNode.append(b);
+    });
+    page.querySelectorAll('table').forEach(function (x) { var d = document.createElement('div'); d.className = 'wide'; x.replaceWith(d); d.append(x); });
+    function real(u) { var r = u.startsWith('/') && !u.startsWith('//') ? new URL(u.slice(1), root) : new URL(u, at); var g = /^https:\/\/github\.com\/[^/]+\/[^/]+\/(?:blob|raw)\//.test(r.href); return g ? new URL(r.href.replace('github.com', 'raw.githubusercontent.com').replace(/\/(blob|raw)\//, '/')) : r; }
+    page.querySelectorAll('[src],[poster]').forEach(function (x) { ['src', 'poster'].forEach(function (k) { var u = x.getAttribute(k); if (u && !/^(data|blob):/.test(u)) x.setAttribute(k, real(u).href); }); });
+    page.querySelectorAll('source[srcset],img[srcset]').forEach(function (x) { x.setAttribute('srcset', x.getAttribute('srcset').split(',').map(function (s) { var w = s.trim().split(/\s+/); w[0] = real(w[0]).href; return w.join(' '); }).join(', ')); });
+    page.querySelectorAll('a[href]').forEach(function (l) {
+      var h = l.getAttribute('href'); if (h[0] === '#') return; var u; try { u = h.startsWith('/') ? new URL(h.slice(1), root) : new URL(h, at); } catch (e) { return; }
+      if (!u.href.startsWith(root)) { l.target = '_blank'; l.rel = 'noopener'; return; }
+      var p = decodeURIComponent(u.href.slice(root.length).split(/[?#]/)[0]); l.href = /\.(md|markdown)$/i.test(p) ? here(p) + u.hash : !p || p.endsWith('/') ? here(p + 'README.md') : u.href;
+    });
+    var h1 = page.querySelector('h1'); document.title = h1 ? h1.textContent : file.replace(/^.*\//, '');
+    if (location.hash) { var to = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (to) to.scrollIntoView(); }
+  }
+  document.getElementById('path').textContent = file; document.getElementById('back').onclick = function () { history.back(); }; document.getElementById('back').hidden = history.length < 3;
+  document.getElementById('list').addEventListener('click', function () { document.getElementById('toc').open = false; });
+  fetch(at).then(function (r) { if (!r.ok) throw r; return r.text(); }).then(paint).catch(function (e) { page.textContent = e && e.status ? 'Not found: ' + file : 'No connection'; });
+})();

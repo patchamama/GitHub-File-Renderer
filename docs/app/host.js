@@ -1,20 +1,37 @@
-/* The host of connect.js in the web app: everything is done here, in the browser, with core.js. */
+/* The host of connect.js in the web app: everything is done here, in the browser, with core.js. In the app for Android,
+   window.Phone (MainActivity.java) puts icons on the home screen and tells its version. */
 (function () {
   'use strict';
-  var HOME = new URL('./', location.href).href, ready = navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () {
+  var HOME = new URL('./', location.href).href, RELEASE = 'https://api.github.com/repos/patchamama/GitHub-File-Renderer/releases/latest', phone = window.Phone, ready = navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () {
     return navigator.serviceWorker.controller || new Promise(function (ok) { navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true }); setTimeout(ok, 3000); });
   });
   function path(p) { return p.split('/').map(encodeURIComponent).join('/'); }
-  function home(c) { return /\.(md|markdown|txt)$/i.test(c.entry) ? HOME + 'view.html?app=' + c.id + '&file=' + path(c.entry) : HOME + 'app/' + c.id + '/' + path(c.entry); }
+  function icon(c) { return c.icon ? HOME + 'app/' + c.id + '/' + path(c.icon) : ''; }
+  function home(c) { return /\.(md|markdown)$/i.test(c.entry) ? HOME + 'view.html?app=' + c.id + '&file=' + encodeURIComponent(c.entry) : HOME + 'app/' + c.id + '/' + path(c.entry); }
   function app(id) { return ready.then(function () { return Core.app(id); }).then(function (a) { if (!a) throw Core.wrong(404); return a; }); }
+  /** A key can be given away when it was made for that: not the one of an account */
+  function free(c) { if ((c.account && c.private) || /^gh[a-z]_/.test(c.token)) throw Core.wrong(409); return c; }
+  /** The picture of an app as PNG, for its icon on the home screen */
+  function picture(c) {
+    return new Promise(function (ok) { var im = new Image(), k = document.createElement('canvas'); k.width = k.height = 192; im.onload = function () { try { k.getContext('2d').drawImage(im, 0, 0, 192, 192); ok(k.toDataURL('image/png').split(',')[1]); } catch (e) { ok(''); } }; im.onerror = function () { ok(''); }; im.src = icon(c) || HOME + 'icon-192.png'; });
+  }
   window.AppConnection = {
     host: false, web: true,
-    apps: function () { return ready.then(Core.apps).then(function (l) { return { apps: l.map(function (c) { return { id: c.id, title: c.title, icon: c.icon ? HOME + 'app/' + c.id + '/' + path(c.icon) : '' }; }) }; }); },
+    apps: function () { return ready.then(Core.apps).then(function (l) { return { apps: l.map(function (c) { return { id: c.id, title: c.title, icon: icon(c) }; }) }; }); },
     open: function (x) { return Core.open(x); },
-    state: function (id) { return app(id).then(function (a) { return { title: a.conn.title, home: home(a.conn), ready: true, noProgram: a.conn.program }; }); },
-    code: function (id) { return app(id).then(function (a) { return { code: Core.encode(a.conn) }; }); },
+    state: function (id) { return app(id).then(function (a) { var c = a.conn; return { title: c.title, home: home(c), ready: true, noProgram: c.program, repo: c.repo, ref: c.ref, path: c.path, private: c.private }; }); },
+    code: function (id) { return app(id).then(function (a) { return { code: Core.encode(free(a.conn)) }; }); },
     forget: function (id) { return app(id).then(function (a) { return a.forget(); }); },
     offline: function (id) { return app(id).then(function (a) { return a.groups(); }); },
-    keep: function (id, ids, tick) { return app(id).then(function (a) { return a.keep(ids, tick).then(function () { return ids ? a.drop() : null; }); }); }
+    keep: function (id, ids, tick) { return app(id).then(function (a) { return a.keep(ids, tick).then(function () { return ids ? a.drop() : null; }); }); },
+    accounts: function (x) { return (x ? x.forget ? Core.signOut(x.forget) : Core.sign(x.token) : Promise.resolve()).then(Core.accounts).then(function (l) { return { accounts: l.map(function (a) { return { login: a.login }; }) }; }); },
+    repos: function (q) { return Core.repos(q).then(function (l) { return { repos: l }; }); }, tree: Core.tree,
+    prefs: function () { return Promise.resolve({ version: phone ? phone.version() : '' }); },
+    browse: function (url) { window.open(url, '_blank', 'noopener'); return Promise.resolve(); },
+    alone: function (id) { return app(id).then(function (a) { if (!phone) return { hint: true }; return picture(a.conn).then(function (p) { phone.pin(id, a.conn.title, p); return {}; }); }); }
+  };
+  if (phone) window.AppConnection.update = function (go) {
+    if (go) { window.open('https://github.com/patchamama/GitHub-File-Renderer/releases/latest/download/apps-android.apk', '_blank'); return Promise.resolve({}); }
+    return fetch(RELEASE).then(function (r) { return r.json(); }, function () { throw Core.wrong(0); }).then(function (d) { var n = String(d.tag_name || '').replace(/^v/, ''), a = n.split('.'), b = phone.version().split('.'), d2 = 0; for (var i = 0; i < 3 && !d2; i++) d2 = (+a[i] || 0) - (+b[i] || 0); return { news: d2 > 0 ? { version: n } : null }; });
   };
 })();
