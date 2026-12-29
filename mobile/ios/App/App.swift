@@ -38,7 +38,8 @@ final class Guide: NSObject, WKNavigationDelegate, WKUIDelegate {
         guard (error as NSError).domain == NSURLErrorDomain, (error as NSError).code != NSURLErrorCancelled else { return }
         view.loadHTMLString("<meta name=viewport content='width=device-width'><body style='font:20px -apple-system;padding:15vh 8vw;background:#14171c;color:#fff'>The first time it needs the internet. Connect and open it again.", baseURL: nil)
     }
+    func webView(_ view: WKWebView, requestDeviceOrientationAndMotionPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping (WKPermissionDecision) -> Void) { decisionHandler(.prompt) }
     func webView(_ view: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-        decisionHandler(type == .camera && origin.host == Web.home.host ? .grant : .deny)
+        decisionHandler(origin.host == Web.home.host && frame.request.url?.path.contains("/app/app/") != true ? .grant : .prompt)
     }
 }

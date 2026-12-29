@@ -1,6 +1,6 @@
 /* Answers for the app: its own pages from the device, and everything under app/ from the repository it opens or from what is kept. */
 importScripts('core.js');
-const VERSION = '2.4.0', PAGES = ['./', 'version.json', 'index.html', 'connect.css', 'connect.js', 'look.js', 'words.js', 'core.js', 'host.js', 'keys.js', 'view.html', 'frame.html', 'view.css', 'view.js', 'vendor/marked.js', 'vendor/purify.js', 'vendor/highlight.js', 'vendor/mermaid.js', 'qr-read.js', 'qr-write.js', 'icon.svg', 'icon-192.png', 'icon-512.png'], HOME = new URL('./', location).href;
+const VERSION = '2.5.0', PAGES = ['./', 'version.json', 'index.html', 'connect.css', 'connect.js', 'look.js', 'words.js', 'core.js', 'host.js', 'keys.js', 'pad.js', 'view.html', 'frame.html', 'view.css', 'view.js', 'vendor/marked.js', 'vendor/purify.js', 'vendor/highlight.js', 'vendor/mermaid.js', 'qr-read.js', 'qr-write.js', 'icon.svg', 'icon-192.png', 'icon-512.png'], HOME = new URL('./', location).href;
 /* The pages of one version are kept together. This worker may be newer than the pages in use: they are changed when the person
    says so, or at once when that was chosen in the settings (memory 'auto'). 'shell' remembers the version in use. */
 let using = null;
@@ -20,6 +20,8 @@ async function part(request, r) {   // sound and video ask for a part
   if (from >= b.size) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${b.size}` } });
   return new Response(b.slice(from, to + 1), { status: 206, headers: { 'Content-Type': r.headers.get('Content-Type') || '', 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${from}-${to}/${b.size}`, 'Content-Length': String(to - from + 1) } });
 }
+/* pad.js goes before any other script of the page, because it notes what the page listens to; keys.js goes at the end */
+function wear(t) { const tag = (n) => '<script src="' + HOME + n + '"></script>', at = [/<head(\s[^>]*)?>/i, /<html(\s[^>]*)?>/i, /<!doctype[^>]*>/i].map((x) => x.exec(t.slice(0, 65536))).find(Boolean), n = at ? at.index + at[0].length : 0; return t.slice(0, n) + tag('pad.js') + t.slice(n) + '\n' + tag('keys.js'); }
 async function content(request, id, path) {
   if (path.endsWith('__app/settings')) return Response.redirect(HOME + (new URL(request.url).searchParams.has('all') ? '?all' : '?app=' + id + '&settings'));
   const app = await Core.app(id);
@@ -28,7 +30,7 @@ async function content(request, id, path) {
   if (request.mode === 'navigate' && /\.(md|markdown)$/i.test(path)) return Response.redirect(HOME + 'view.html?app=' + id + '&file=' + encodeURIComponent(path));
   try {
     const r = await app.file(path);   // Ctrl+N and ten touches at the top show all the apps
-    if (request.mode === 'navigate' && /^text\/html/.test(r.headers.get('Content-Type'))) return new Response(new Blob([await r.blob(), '\n<script src="' + HOME + 'keys.js"></script>']), { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    if (request.mode === 'navigate' && /^text\/html/.test(r.headers.get('Content-Type'))) return new Response(wear(await r.text()), { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
     return await part(request, r);
   } catch (e) { return new Response(e.code === 404 ? 'Not found' : 'No connection', { status: e.code === 404 ? 404 : 503, headers: { 'Content-Type': 'text/plain' } }); }
 }

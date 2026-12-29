@@ -139,10 +139,14 @@ type Prefs struct {
 	Accent  string `json:"accent"`
 	Radius  int    `json:"radius"`
 	Font    string `json:"font"`
-	Hide    bool   `json:"hide"`    // the examples
-	NoCheck bool   `json:"nocheck"` // does not look for updates by itself
-	Source  bool   `json:"source"`  // a tab with the text of a Markdown page
-	Auto    bool   `json:"auto"`    // installs them without asking
+	Hide    bool   `json:"hide"`     // the examples
+	NoCheck bool   `json:"nocheck"`  // does not look for updates by itself
+	Pad     string `json:"pad"`      // simulated mouse: ask, on or off
+	Keys    string `json:"keys"`     // the same for the keyboard
+	Style   string `json:"padStyle"` // track or finger
+	Speed   int    `json:"padSpeed"`
+	Source  bool   `json:"source"` // a tab with the text of a Markdown page
+	Auto    bool   `json:"auto"`   // installs them without asking
 }
 
 // Settings reads them.

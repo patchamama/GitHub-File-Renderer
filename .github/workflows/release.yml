@@ -23,7 +23,7 @@ jobs:
         with: { python-version: '3.12' }
       - run: go vet ./... && go test ./...
         working-directory: desktop
-      - run: pip install playwright && playwright install --with-deps chromium && python -W ignore tests/app.test.py && python -W ignore tests/examples.test.py
+      - run: pip install playwright && playwright install --with-deps chromium && python -W ignore tests/app.test.py && python -W ignore tests/examples.test.py && python -W ignore tests/pad.test.py
 
   computers:
     needs: test

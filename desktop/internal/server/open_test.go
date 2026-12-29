@@ -126,7 +126,7 @@ func TestTheKeyIsAskedForOnceAndThenItIsTheApp(t *testing.T) {
 		t.Error("a bad key:", code)
 	}
 	id, own := enter(t, c, base, `{"address":"https://github.com/me/play","token":"good"}`)
-	if _, text, _ := ask(t, c, own+"/"); !strings.HasPrefix(text, "one") {
+	if _, text, _ := ask(t, c, own+"/"); !strings.Contains(text, "one") {
 		t.Error("shows", text)
 	}
 	if _, text, _ := ask(t, c, own+"/favicon.ico"); text != "icon" {
@@ -139,11 +139,11 @@ func TestTheKeyIsAskedForOnceAndThenItIsTheApp(t *testing.T) {
 		t.Error("an app can ask for the key:", code)
 	}
 	files["play/index.html"] = "two"
-	if _, text, _ := ask(t, c, own+"/play/index.html"); !strings.HasPrefix(text, "one") {
+	if _, text, _ := ask(t, c, own+"/play/index.html"); !strings.Contains(text, "one") {
 		t.Error("asked although the branch did not move:", text)
 	}
 	commit = "2"
-	if _, text, _ := ask(t, c, own+"/play/index.html"); !strings.HasPrefix(text, "two") {
+	if _, text, _ := ask(t, c, own+"/play/index.html"); !strings.Contains(text, "two") {
 		t.Error("kept an old version:", text)
 	}
 	if _, text, _ := ask(t, c, base+"/__app/connect/apps"); !strings.Contains(text, `"title":"Chess"`) || !strings.Contains(text, "icon?app="+id) {
@@ -181,10 +181,10 @@ func TestSeveralAppsDoNotSeeEachOther(t *testing.T) {
 	if a == b || one == two {
 		t.Fatal("the same app twice:", a, b, one, two)
 	}
-	if _, text, _ := ask(t, c, one+"/"); !strings.HasPrefix(text, "whole") {
+	if _, text, _ := ask(t, c, one+"/"); !strings.Contains(text, "whole") {
 		t.Error(text)
 	}
-	if _, text, _ := ask(t, c, two+"/"); !strings.HasPrefix(text, "published") {
+	if _, text, _ := ask(t, c, two+"/"); !strings.Contains(text, "published") {
 		t.Error(text)
 	}
 	if again, _ := enter(t, c, base, `{"address":"https://github.com/me/play/tree/main","token":"good"}`); again != a {
@@ -202,7 +202,7 @@ func TestAPresetAppAsksOnlyForItsKey(t *testing.T) {
 	ask(t, c, at)
 	base := "http://" + s.host
 	_, own := enter(t, c, base, `{"code":"good","address":"other/place"}`)
-	if _, text, _ := ask(t, c, own+"/"); !strings.HasPrefix(text, "page") {
+	if _, text, _ := ask(t, c, own+"/"); !strings.Contains(text, "page") {
 		t.Error(text)
 	}
 }

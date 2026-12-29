@@ -32,7 +32,7 @@ func TestAnAccountShowsItsRepositoriesAndItsKeyStaysHere(t *testing.T) {
 		t.Error("tree", text)
 	}
 	id, own := enter(t, c, "http://"+s.host, `{"address":"me/play","account":"me"}`)
-	if _, text, _ := ask(t, c, own+"/"); !strings.HasPrefix(text, "<h1>one</h1>") || !strings.Contains(text, "keys.js") {
+	if _, text, _ := ask(t, c, own+"/"); !strings.Contains(text, "<h1>one</h1>") || !strings.Contains(text, "keys.js") {
 		t.Error("page", text)
 	}
 	if code, _, _ := ask(t, c, base+"code?app="+id); code != 409 {

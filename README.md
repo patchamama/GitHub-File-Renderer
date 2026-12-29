@@ -28,6 +28,7 @@ Scan a QR code, and it opens with its own name and icon. After the first time it
 - 🔎 **Browses your repositories.** With the account that Git or the GitHub CLI already use on the computer, or with a key. Search by name, also in all of GitHub, and pick any HTML or Markdown page.
 - 📷 **Opens with a QR code.** It holds the address of the repository and a read-only key.
 - 📦 **Turns an app into its own program.** A copy that opens only that app, ready to give away. On phones, its own icon.
+- 🖱 **Pages for mouse and keyboard, on a phone.** It notices them and offers a simulated mouse and keys. Camera, GPS, sensors and Bluetooth are there for the apps that ask.
 - ✈️ **Works offline.** The first visit keeps what the app needs. New versions arrive when there is a network.
 - 📝 **Reads Markdown as GitHub does, and more.** Contents, alerts, task lists, colored code, a tab with the source, Mermaid diagrams, videos and questions that can be answered. The [manual](examples/markdown/README.md) shows it all ([español](examples/markdown/README.es.md), [Deutsch](examples/markdown/README.de.md)).
 - 🗂 **Serves any page properly.** An internal server instead of `file://`, so scripts, styles and data load. Python backends too, on computers.
@@ -60,6 +61,37 @@ The programs have no paid certificate. The first time, on Windows choose *More i
 With several apps, a small tab at the right edge leads back to all of them. **Ctrl+N**, or ten touches at the top of the screen, do it always. *Recommendations* has public pages and retro games to begin with.
 
 The [example website](examples/web) has three games to try it with, in English, Spanish and German: tic-tac-toe, chess against Stockfish and draughts with three sets of rules.
+
+## Mouse, keyboard and the parts of the device
+
+Pages made for a computer also work on a phone or a tablet.
+
+| | |
+|---|---|
+| 🖱 **Simulated mouse** | *Like a trackpad:* slide to move, tap to click, tap twice for a double click, hold and slide to drag or to select text. Two fingers turn the wheel, and a tap with two fingers is the right button. *Or the finger is the mouse,* and drags what it touches. One button keeps the mouse pressed |
+| ⌨️ **Keys on the screen** | Arrows or WASD, Space, Enter, Esc, Shift, Ctrl, and a whole keyboard with *ABC*. Several can be held at once |
+| 🔎 **It notices by itself** | When a page only listens to a mouse or to keys, the app asks whether to help, and remembers the answer for that page. *Settings → On a touch screen* has *Ask*, *Always* and *Never*, and the speed of the pointer. The tab at the right edge turns both on and off at any time |
+| 🔌 **Real ones** | A mouse or a keyboard that is connected, by cable or Bluetooth, takes over at once, and the simulated one steps aside |
+| 🖥 **Other screens** | The pages of the app fill any size, from a small phone to a television, also when a phone or tablet is connected to a screen or its window changes size. How an app looks there depends on the app |
+
+An app can also use the parts of the device with the standard functions of the web. The person is always asked first:
+
+| Part | Function for the page | Computer | Android app | Android browser | iPhone, iPad |
+|---|---|---|---|---|---|
+| Camera, microphone | `mediaDevices.getUserMedia` | ✅ | ✅ | ✅ | ✅ |
+| Position (GPS) | `navigator.geolocation` | ✅ | ✅ | ✅ | ✅ |
+| Accelerometer, gyroscope | `devicemotion` | if it has one | ✅ | ✅ | ✅ ¹ |
+| Compass | `deviceorientation(absolute)` | if it has one | ✅ | ✅ | ✅ ¹ |
+| Bluetooth LE | `navigator.bluetooth` | ✅ ² | ✅ ³ | ✅ ² | — ⁴ |
+| Gamepad | `navigator.getGamepads` | ✅ | ✅ | ✅ | ✅ |
+| USB, serial port | `navigator.usb`, `navigator.serial` | ✅ ² | — | USB only | — ⁴ |
+
+¹ An iPhone gives its movement only after a touch. The app asks for it when an older page does not. ² With Chromium, Chrome, Edge or another browser of that family; not with Firefox. ³ Lent by the program, because the browser inside Android apps has none: choosing a device, connecting, reading, writing and notifications. ⁴ Apple does not give it to web pages.
+
+The example [*Devices*](examples/web/devices.html) tries them all.
+
+> [!NOTE]
+> The simulated mouse cannot open the native menus of the system, nor the effects a page only draws under a real pointer (`:hover`). It cannot get into websites opened from their own address either, because the browser keeps them apart.
 
 ## Give your app to somebody
 
@@ -164,6 +196,7 @@ npm run build                              # everything GitHub Pages serves, in 
 node scripts/sync-app.mjs                  # after changing desktop/web/, shared with the web app
 python tests/app.test.py                   # web app, online and offline (Playwright)
 python tests/examples.test.py              # rules of the games and the manual
+python tests/pad.test.py                   # simulated mouse and keyboard, with real touches
 (cd desktop && go test ./...)              # program for computers
 bash desktop/scripts/release.sh 2.1.0      # its files, in desktop/release/
 ```

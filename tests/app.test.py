@@ -354,7 +354,7 @@ class App(unittest.TestCase):
     def test_looks_and_languages(self):
         self.page.wait_for_selector("#examples .card")
         self.assertEqual("en", self.page.get_attribute("html", "lang"))
-        self.assertEqual(3, self.page.locator("#examples .card").count())
+        self.assertEqual(4, self.page.locator("#examples .card").count())
         for lang, word in (("es", "Ajustes"), ("de", "Einstellungen"), ("it", "Impostazioni"), ("pt", "Definições"), ("fr", "Réglages")):
             if not self.page.is_visible("#prefs"):
                 self.page.click("#prefsGo")

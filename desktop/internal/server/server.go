@@ -21,6 +21,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -425,6 +426,21 @@ func (s *Server) read(ctx context.Context, repo, ref, name string) ([]byte, erro
 	return io.ReadAll(f)
 }
 
+var head = regexp.MustCompile(`(?i)<head(\s[^>]*)?>|<html(\s[^>]*)?>|<!doctype[^>]*>`)
+
+// wear puts the scripts of the app in a page: pad.js before any other, because it notes what the page listens to, and keys.js at the end.
+func wear(b []byte) []byte {
+	at := 0
+	for _, m := range head.FindAllIndex(b[:min(len(b), 1<<16)], 3) {
+		at = m[1]
+		if strings.HasPrefix(strings.ToLower(string(b[m[0]:m[1]])), "<head") {
+			break
+		}
+	}
+	out := append(append([]byte{}, b[:at]...), `<script src="/__app/web/pad.js"></script>`...)
+	return append(append(out, b[at:]...), "\n<script src=\"/__app/web/keys.js\"></script>"...)
+}
+
 func (s *Server) file(w http.ResponseWriter, r *http.Request, repo, ref, name string, inert bool) {
 	if strings.HasSuffix(name, "/") {
 		name += "index.html"
@@ -443,7 +459,7 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request, repo, ref, name st
 		w.Header().Set("Content-Security-Policy", "sandbox")
 	}
 	if !inert && s.Hub != nil && !s.collection() && strings.HasPrefix(kind, "text/html") { // Ctrl+N and ten touches at the top: all the apps
-		b = append(append([]byte{}, b...), "\n<script src=\"/__app/web/keys.js\"></script>"...)
+		b = wear(b)
 	}
 	w.Header().Set("Content-Type", kind)
 	http.ServeContent(w, r, "", time.Time{}, strings.NewReader(string(b))) // answers parts of a video too

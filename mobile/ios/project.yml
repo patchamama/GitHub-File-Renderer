@@ -14,6 +14,11 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortraitUpsideDown]
-        NSCameraUsageDescription: The camera reads the QR code that opens an app.
+        NSCameraUsageDescription: The camera reads the QR code that opens an app, and serves the apps that ask for it.
+        NSMicrophoneUsageDescription: Only for the apps that ask for it.
+        NSLocationWhenInUseUsageDescription: Only for the apps that ask for your position.
+        NSMotionUsageDescription: Only for the apps that use the movement of the device.
+        UIApplicationSupportsIndirectInputEvents: true
+        UIRequiresFullScreen: false
         # Only a site named here may keep a service worker, which is what makes the apps work without a network
         WKAppBoundDomains: [patchamama.github.io]

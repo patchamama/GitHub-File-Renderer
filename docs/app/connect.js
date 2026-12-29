@@ -6,6 +6,7 @@
   var REPO = 'patchamama/GitHub-File-Renderer', EXAMPLES = [
     { name: 'exWeb', address: REPO + '/tree/main/examples/web', icon: 'https://raw.githubusercontent.com/' + REPO + '/main/examples/web/icon.svg', hue: 205 },
     { name: 'exGames', address: REPO + '/blob/main/examples/web/games.html', icon: 'https://raw.githubusercontent.com/' + REPO + '/main/examples/web/pictures/games.svg', hue: 25 },
+    { name: 'exDevices', address: REPO + '/blob/main/examples/web/devices.html', icon: 'https://raw.githubusercontent.com/' + REPO + '/main/examples/web/pictures/devices.svg', hue: 160 },
     { name: 'exMd', address: REPO + '/blob/main/examples/markdown/README.md', letter: 'M', hue: 265 }];
   // Public pages and games: repositories are kept for use without a network, the websites need it
   var RECS = [
@@ -45,7 +46,7 @@
     put({ homeTitle: t.home, exTitle: t.examples, exHide: t.hide, addHead: t.addTitle, recsGo: t.recs, recsTitle: t.recs, recsText: t.recsText, mineLabel: t.mine, scanLabel: t.scan, scanText: t.scanText, askLabel: t.address, askText: t.addressText, localLabel: t.local, localText: t.localText, scanTitle: t.scan, picture: t.picture, codeLabel: t.code, codeGo: t.open, whereLabel: t.where, whereHelp: t.whereHelp, keyLabel: t.key, keyHelp: t.keyHelp, makeOne: t.make, deployLabel: t.deploy, deployText: t.deployText, askGo: t.open,
       signTitle: t.mine, system: t.system, systemText: t.systemText, withKey: t.withKey, accountKey: t.accountKey, makeAll: t.makeAll, signGo: t.signIn, reposTitle: t.mine, signOut: t.signOut, allLabel: t.all, whole: t.whole, published: t.deploy, filesLabel: t.files, treeBack: '← ' + t.back, allowTitle: t.allow, allowText: t.allowText, allowGo: t.allowGo, allowNo: t.allowNo, waitTitle: t.wait, waitText: t.waitText, early: t.early,
       setOpen: t.open, aloneLabel: t.alone, alone: t.aloneGo, offLabel: t.off, offText: t.offText, offGo: t.offGo, shareLabel: t.share, shareText: t.shareText, share: t.shareGo, ownTitle: t.ownKey, ownMake: t.make, ownPaste: t.paste, ownGo: t.use, forgetLabel: t.forget, forgetText: t.forgetText, forget: t.forgetGo,
-      sourceLabel: t.source, updatesLabel: t.updates, autoCheckLabel: t.autoCheck, autoTakeLabel: t.autoTake, prefsTitle: t.settings, langLabel: t.language, modeLabel: t.mode, skinLabel: t.skin, accentLabel: t.accent, radiusLabel: t.radius, fontLabel: t.font, browserLabel: t.browser, browserText: t.browserText, exShow: t.showEx, check: t.check, newsGo: t.update, newsNo: t.later });
+      padHead: t.padHead, padLabel: t.padMouse, keysLabel: t.padKeys, padStyleLabel: t.padStyle, padSpeedLabel: t.padSpeed, padText: t.padText, sourceLabel: t.source, updatesLabel: t.updates, autoCheckLabel: t.autoCheck, autoTakeLabel: t.autoTake, prefsTitle: t.settings, langLabel: t.language, modeLabel: t.mode, skinLabel: t.skin, accentLabel: t.accent, radiusLabel: t.radius, fontLabel: t.font, browserLabel: t.browser, browserText: t.browserText, exShow: t.showEx, check: t.check, newsGo: t.update, newsNo: t.later });
     all$('.back').forEach(function (b) { b.textContent = '← ' + t.back; }); $('prefsGo').setAttribute('aria-label', t.settings); $('signMore').setAttribute('aria-label', t.withKey);
     ['search', 'filter'].forEach(function (k) { var w = k === 'search' ? t.search : t.filter; $(k).placeholder = w; $(k).setAttribute('aria-label', w); }); $('account').setAttribute('aria-label', t.account);
   }
@@ -59,11 +60,13 @@
     options($('lang'), Object.keys(LANGS).map(function (k) { return [k, LANGS[k]]; }), prefs.lang || 'en'); options($('mode'), [['', t.auto], ['light', t.light], ['dark', t.dark]], prefs.mode); options($('font'), [['', t.fontSans], ['serif', t.fontSerif], ['mono', t.fontMono], ['hand', t.fontHand]], prefs.font);
     $('accent').value = prefs.accent || '#3455eb'; $('radius').value = prefs.radius === undefined ? 16 : prefs.radius; $('own2').hidden = prefs.skin !== 'custom'; $('exShow').hidden = !prefs.hide;
     $('skins').replaceChildren.apply($('skins'), LOOK.skins.map(function (k) { var i = el('i'), b = el('button', { type: 'button', onclick: function () { set({ skin: k }); $('skins').querySelector('[aria-pressed=true]').focus(); } }, i, SKIN[k] || t[k]); i.style.background = LOOKS[k]; b.setAttribute('aria-pressed', String((prefs.skin || 'minimal') === k)); return b; }));
+    var ask = [['ask', t.padAsk], ['on', t.padOn], ['off', t.padOff]]; options($('pad'), ask, prefs.pad || 'ask'); options($('keys'), ask, prefs.keys || 'ask'); options($('padStyle'), [['track', t.padTrack], ['finger', t.padFinger]], prefs.padStyle || 'track'); $('padSpeed').value = prefs.padSpeed || 14;
     $('source').checked = !!prefs.source; $('autoCheck').checked = !prefs.nocheck; $('autoTake').checked = !!prefs.auto && !prefs.nocheck; $('autoTake').disabled = !!prefs.nocheck;
     $('browserRow').hidden = !about.browsers; if (about.browsers) options($('browser'), [['', t.browserAuto + (about.browsers[0] ? ' (' + about.browsers[0].name + ')' : '')]].concat(about.browsers.map(function (b) { return [b.id, b.name]; }), [['system', t.browserTabs]]), prefs.browser);
     about.version && put({ version: called(), updated: t.updated.replace('{0}', since()) }); $('check').hidden = !host.update; $('checkState').textContent = '';
   }
-  ['lang', 'mode', 'font', 'browser', 'accent'].forEach(function (k) { $(k).addEventListener('change', function () { var c = {}; c[k] = this.value; set(c); }); }); $('radius').addEventListener('change', function () { set({ radius: +this.value }); });
+  ['lang', 'mode', 'font', 'browser', 'accent', 'pad', 'keys', 'padStyle'].forEach(function (k) { $(k).addEventListener('change', function () { var c = {}; c[k] = this.value; set(c); }); }); $('radius').addEventListener('change', function () { set({ radius: +this.value }); });
+  $('padSpeed').addEventListener('change', function () { set({ padSpeed: +this.value }); });
   $('source').addEventListener('change', function () { set({ source: this.checked }); });
   $('autoCheck').addEventListener('change', function () { set({ nocheck: !this.checked }); }); $('autoTake').addEventListener('change', function () { set({ auto: this.checked }); });
   $('prefsGo').addEventListener('click', function () { if (!$('prefs').hidden) return cards(); preferences(); show('prefs'); }); $('exShow').addEventListener('click', function () { set({ hide: false }); }); $('exHide').addEventListener('click', function () { set({ hide: true }); cards(); });
@@ -252,7 +255,7 @@
   window.addEventListener('hashchange', function () { if (linked()) location.reload(); });
   window.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'n') { e.preventDefault(); cards(); } });
   words();
-  host.prefs().then(function (d) { about = d; if (d.version) { words(); since(); } if (d.prefs && (d.prefs.skin || d.prefs.lang || d.prefs.mode || d.prefs.browser || d.prefs.hide || d.prefs.auto || d.prefs.source || d.prefs.nocheck)) { prefs = d.prefs; LOOK.put(prefs); } words(); if (!$('prefs').hidden) preferences(); }).catch(function () { /* those of this browser */ }).then(host.apps).then(function (d) {
+  host.prefs().then(function (d) { about = d; if (d.version) { words(); since(); } if (d.prefs && (d.prefs.skin || d.prefs.lang || d.prefs.mode || d.prefs.browser || d.prefs.hide || d.prefs.auto || d.prefs.source || d.prefs.pad || d.prefs.keys || d.prefs.padStyle || d.prefs.padSpeed || d.prefs.nocheck)) { prefs = d.prefs; LOOK.put(prefs); } words(); if (!$('prefs').hidden) preferences(); }).catch(function () { /* those of this browser */ }).then(host.apps).then(function (d) {
     list = d.apps; info = d; var last = 0; try { last = +localStorage.getItem('checked') || 0; } catch (e) { /* private window */ } if (Date.now() - last > 864e5 && !prefs.nocheck) setTimeout(function () { news(false); }, 1200);
     var known = id && list.some(function (a) { return a.id === id; });
     if (linked() && !known && navigator.standalone && id) return add({ code: linked() });   // the first time from an icon of the home screen of an iPhone
