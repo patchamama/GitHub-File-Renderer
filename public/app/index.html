@@ -10,12 +10,12 @@
 <script src="look.js"></script>
 </head>
 <body>
-<header id="bar"><button id="logo" type="button"><img src="icon.svg" alt="" width="34" height="34"><span id="brand">Apps</span></button><span class="space"></span><button id="prefsGo" class="round" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button></header>
+<header id="bar"><button id="logo" type="button"><img src="icon.svg" alt="" width="34" height="34"><span id="brand">Apps</span></button><span class="space"></span><button id="homeGo" class="round" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-7 9 7M6 9.500V20h12V9.500M10 20v-6h4v6"/></svg></button><button id="prefsGo" class="round" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button></header>
 <p id="news" hidden role="status"><span id="newsText"></span> <button id="newsGo" class="go" type="button"></button> <button id="newsNo" class="plain" type="button"></button></p>
 <main id="main">
   <section id="home" hidden>
     <div id="mineBox"><h1 id="homeTitle"></h1><ul id="cards" class="cards"></ul></div>
-    <div id="exBox"><h2><span id="exTitle"></span> <button id="exHide" class="plain" type="button"></button></h2><ul id="examples" class="cards"></ul></div>
+    <details id="exBox"><summary><h2 id="exTitle"></h2></summary><ul id="examples" class="cards"></ul><p><button id="exHide" class="plain" type="button"></button></p></details>
     <h2 id="addHead"></h2>
     <ul id="ways" class="ways">
       <li id="mineWay"><button type="button" id="goMine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2Zm0 14a2 2 0 0 1 2-2h12M9 8h6"/></svg><b id="mineLabel"></b><small id="mineText"></small></button></li>

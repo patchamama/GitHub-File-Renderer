@@ -321,7 +321,7 @@ class App(unittest.TestCase):
             self.context.set_offline(True)   # and the new one is kept whole
             self.page.reload()
             self.page.wait_for_function("window.WORDS && WORDS.en.home === 'Renewed apps'")
-            self.page.wait_for_selector("#examples .card")
+            self.page.wait_for_selector("#examples .card", state="attached")
         finally:
             self.context.set_offline(False)
             version[0] = ""
@@ -352,7 +352,7 @@ class App(unittest.TestCase):
             version[0] = ""
 
     def test_looks_and_languages(self):
-        self.page.wait_for_selector("#examples .card")
+        self.page.wait_for_selector("#examples .card", state="attached")
         self.assertEqual("en", self.page.get_attribute("html", "lang"))
         self.assertEqual(4, self.page.locator("#examples .card").count())
         for lang, word in (("es", "Ajustes"), ("de", "Einstellungen"), ("it", "Impostazioni"), ("pt", "Definições"), ("fr", "Réglages")):
@@ -406,7 +406,7 @@ class App(unittest.TestCase):
         self.connect()
         self.page.wait_for_url("**/app/*/index.html")
         self.page.wait_for_timeout(500)
-        self.assertEqual(0, self.page.locator("#apps-tab").count())   # a single one needs no way back
+        self.assertEqual(1, self.page.locator("#apps-tab").count())
         self.page.goto(HOME)
         self.connect("https://github.com/me/play/blob/main/docs/tips.html")
         self.page.wait_for_url("**/docs/tips.html")
@@ -455,6 +455,28 @@ class App(unittest.TestCase):
         self.page.goto(HOME)
         self.page.wait_for_selector("#cards .card >> nth=1")
         self.assertIn("Calibre Chess Viewer", self.page.inner_text("#cards"))
+
+    def test_what_is_among_the_apps_is_not_offered_again(self):
+        self.page.wait_for_selector("#exBox")
+        self.assertFalse(self.page.is_visible("#examples"))   # folded until it is asked for
+        self.page.click("#exTitle")
+        self.assertEqual(4, self.page.locator("#examples .card:visible").count())
+        FILES_BEFORE = dict(FILES)
+        FILES.update({"raw": b""})
+        try:
+            self.context.route("**/raw/**", lambda r: r.fulfill(status=200, headers={"Access-Control-Allow-Origin": "*"}, body='{"title":"Three views","entry":"index.html"}' if "app.json" in r.request.url else "<title>x</title>"))
+            self.page.click("#examples .card >> nth=0")
+            self.page.wait_for_url("**/app/*/examples/web/index.html")
+        finally:
+            FILES.clear()
+            FILES.update(FILES_BEFORE)
+        self.page.goto(HOME)
+        self.page.wait_for_selector("#cards .card")
+        self.assertEqual(3, self.page.locator("#examples .card").count())
+        self.page.click("#prefsGo")
+        self.page.click("#homeGo")
+        self.page.wait_for_selector("#home:not([hidden])")
+        self.assertFalse(self.page.is_visible("#homeGo"))
 
     def test_what_a_private_repository_has_published(self):
         self.page.click("#goAsk")

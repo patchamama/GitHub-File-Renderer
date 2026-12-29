@@ -63,16 +63,47 @@ $('camera').addEventListener('click', async () => {
   if (film.srcObject) { film.srcObject.getTracks().forEach((t) => t.stop()); film.srcObject = null; film.hidden = true; $('camera').textContent = say('start'); return }
   try { film.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); film.hidden = false; await film.play(); $('camera').textContent = say('stop') } catch (e) { no('camera', e) }
 })
+/* Bluetooth: it always says what happened. Only devices with Bluetooth LE that announce themselves can be found */
+const NAMES = { 0x1800: 'nameless', 0x1801: 'nameless', 0x180f: 'battery', 0x180a: 'about', 0x180d: 'heart', 0x181a: 'air', 0x1809: 'heat', 0x1816: 'cycling', 0x1818: 'cycling', 0x1812: 'keys', 0x1826: 'fitness' }, FULL = (n) => `0000${n.toString(16)}-0000-1000-8000-00805f9b34fb`
+const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), HERE = 'https://patchamama.github.io/GitHub-File-Renderer/examples/web/devices.html'
+let near = null
+const tell = (k, ...a) => { $('bluetoothOut').textContent = say(k, ...a) }
+function noBluetooth() {   // why, and what can be done
+  $('bluetooth').hidden = true
+  spoken.push(() => tell(apple ? 'btApple' : 'btBrowser'))
+  tell(apple ? 'btApple' : 'btBrowser')
+  $('bluetoothHelp').hidden = !apple
+}
+$('copyHere').addEventListener('click', async () => { try { await navigator.clipboard.writeText(HERE); $('copyHere').textContent = say('copied') } catch { $('bluetoothOut').textContent = HERE } })
+if (!navigator.bluetooth) noBluetooth()
 $('bluetooth').addEventListener('click', async () => {
-  if (!navigator.bluetooth) return no('bluetooth')
+  if (near?.gatt.connected) { near.gatt.disconnect(); return }
+  $('found').replaceChildren()
+  if (navigator.bluetooth.getAvailability && !(await navigator.bluetooth.getAvailability().catch(() => true))) return tell('btOff')
+  try { near = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: Object.keys(NAMES).map(Number) }) } catch (e) { return e.name === 'NotFoundError' ? tell(/adapter|turned off|no bluetooth/i.test(e.message) ? 'btOff' : 'btNobody') : e.name === 'NotAllowedError' ? tell('refused') : tell('btFail', e.message) }
+  const name = near.name || near.id
+  tell('btGoing', name)
+  near.addEventListener('gattserverdisconnected', () => { $('bluetooth').textContent = say('pick'); tell('btGone', name) }, { once: true })
   try {
-    const d = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: ['battery_service', 0x180a].map((x) => (x === 'battery_service' ? 0x180f : x)) })
-    $('bluetoothOut').textContent = d.name || d.id
-    const gatt = await d.gatt.connect(), list = await gatt.getPrimaryServices()
-    $('bluetoothOut').textContent = `${d.name || d.id}: ${list.map((s) => s.uuid.slice(4, 8)).join(', ')}`
-    try { const level = await (await gatt.getPrimaryService(0x180f)).getCharacteristic(0x2a19); $('bluetoothOut').textContent += ` · 🔋 ${(await level.readValue()).getUint8(0)} %` } catch { /* it does not tell */ }
-  } catch (e) { if (e.name !== 'NotFoundError') no('bluetooth', e) }
+    const gatt = await near.gatt.connect()
+    $('bluetooth').textContent = say('stop')
+    const list = await gatt.getPrimaryServices().catch(() => [])
+    tell(list.length ? 'btOpen' : 'btEmpty', name)
+    for (const s of list) await show(s)
+  } catch (e) { tell('btFail', e.message) }
 })
+const bytes = (v) => [...new Uint8Array(v.buffer, v.byteOffset, v.byteLength)]
+/** A part of the device: what it can read is read, and what it announces is followed */
+async function show(s) {
+  const n = parseInt(s.uuid.slice(4, 8), 16), li = document.createElement('li'), b = document.createElement('b'), out = document.createElement('span')
+  b.textContent = s.uuid === FULL(n) && NAMES[n] && NAMES[n] !== 'nameless' ? say(NAMES[n]) : s.uuid.slice(4, 8).toUpperCase()
+  li.append(b, ' ', out); $('found').append(li)
+  const write = (c, v) => { const a = bytes(v), k = c.uuid.slice(4, 8); out.textContent = k === '2a19' ? `${a[0]} %` : k === '2a37' ? `♥ ${a[0] & 1 ? a[1] + 256 * a[2] : a[1]}` : k === '2a6e' ? `${v.getInt16(0, true) / 100} °C` : a.length && a.every((x) => x > 31 && x < 127) ? String.fromCharCode(...a) : a.map((x) => x.toString(16).padStart(2, '0')).join(' ') }
+  for (const c of await s.getCharacteristics().catch(() => [])) {
+    if (c.properties.notify) { c.addEventListener('characteristicvaluechanged', () => write(c, c.value)); await c.startNotifications().catch(() => {}) }
+    if (c.properties.read) await c.readValue().then((v) => write(c, v)).catch(() => {})
+  }
+}
 const size = () => { $('screenOut').textContent = `${innerWidth} × ${innerHeight} · ${devicePixelRatio.toFixed(2).replace(/\.?0+$/, '')}×` }
 window.addEventListener('resize', size)
 size()

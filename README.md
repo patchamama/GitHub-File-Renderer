@@ -58,7 +58,7 @@ The programs have no paid certificate. The first time, on Windows choose *More i
 | A website that is already published | *Address and key*, with its `https://` address. It is shown from there, so it needs the internet unless it works offline by itself |
 | A page of your computer | *A page of this computer*, or drop the file on the program |
 
-With several apps, a small tab at the right edge leads back to all of them. **Ctrl+N**, or ten touches at the top of the screen, do it always. *Recommendations* has public pages and retro games to begin with.
+A small tab at the right edge opens a menu that begins with *Home*. **Ctrl+N**, or ten touches at the top of the screen, do it always. *Recommendations* has public pages and retro games to begin with.
 
 The [example website](examples/web) has three games to try it with, in English, Spanish and German: tic-tac-toe, chess against Stockfish and draughts with three sets of rules.
 
@@ -86,7 +86,7 @@ An app can also use the parts of the device with the standard functions of the w
 | Gamepad | `navigator.getGamepads` | ✅ | ✅ | ✅ | ✅ |
 | USB, serial port | `navigator.usb`, `navigator.serial` | ✅ ² | — | USB only | — ⁴ |
 
-¹ An iPhone gives its movement only after a touch. The app asks for it when an older page does not. ² With Chromium, Chrome, Edge or another browser of that family; not with Firefox. ³ Lent by the program, because the browser inside Android apps has none: choosing a device, connecting, reading, writing and notifications. ⁴ Apple does not give it to web pages.
+¹ An iPhone gives its movement only after a touch. The app asks for it when an older page does not. ² With Chromium, Chrome, Edge or another browser of that family; not with Firefox. ³ Lent by the program, because the browser inside Android apps has none: choosing a device, connecting, reading, writing and notifications. ⁴ Apple does not give it to web pages. The free browser [Bluefy](https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055) has Bluetooth for them: open a published page there, such as [this one](https://patchamama.github.io/GitHub-File-Renderer/examples/web/devices.html).
 
 The example [*Devices*](examples/web/devices.html) tries them all.
 

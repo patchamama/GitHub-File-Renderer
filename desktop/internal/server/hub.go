@@ -40,6 +40,7 @@ type kid struct {
 type Card struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
+	From  string `json:"from,omitempty"` // to the page: what it opens
 	Icon  string `json:"icon,omitempty"` // type of the picture kept beside the list; to the page: its address
 }
 
@@ -241,6 +242,11 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "apps":
 		list := h.Cards()
 		for i := range list {
+			if t, err := connect.Load(h.name(list[i].ID)); err == nil {
+				if list[i].From = t.Site; t.Site == "" {
+					list[i].From = t.Repo + "|" + t.Ref + "|" + t.Path
+				}
+			}
 			if list[i].Icon != "" {
 				list[i].Icon = "/__app/connect/icon?app=" + list[i].ID
 			}

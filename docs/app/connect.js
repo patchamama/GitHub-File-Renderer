@@ -37,7 +37,7 @@
   };
   var host = window.AppConnection || pc, query = new URLSearchParams(location.search), id = query.get('app') || '', settings = query.has('settings'), without = false, list = [], info = {}, home = '/', prefs = LOOK.last(), about = {}, state = null, VIEWS = ['home', 'recs', 'scanner', 'ask', 'sign', 'repos', 'tree', 'allow', 'wait', 'settings', 'prefs'];
 
-  function show(x) { VIEWS.forEach(function (n) { $(n).hidden = n !== x; }); if (x !== 'scanner') camera(false); window.scrollTo(0, 0); }
+  function show(x) { VIEWS.forEach(function (n) { $(n).hidden = n !== x; }); $('homeGo').hidden = x === 'home'; if (x !== 'scanner') camera(false); window.scrollTo(0, 0); }
   function why(e) { return t['e' + e.code] || e.message || t.e0; }
 
   /* ---------- words and looks ---------- */
@@ -47,7 +47,7 @@
       signTitle: t.mine, system: t.system, systemText: t.systemText, withKey: t.withKey, accountKey: t.accountKey, makeAll: t.makeAll, signGo: t.signIn, reposTitle: t.mine, signOut: t.signOut, allLabel: t.all, whole: t.whole, published: t.deploy, filesLabel: t.files, treeBack: '← ' + t.back, allowTitle: t.allow, allowText: t.allowText, allowGo: t.allowGo, allowNo: t.allowNo, waitTitle: t.wait, waitText: t.waitText, early: t.early,
       setOpen: t.open, aloneLabel: t.alone, alone: t.aloneGo, offLabel: t.off, offText: t.offText, offGo: t.offGo, shareLabel: t.share, shareText: t.shareText, share: t.shareGo, ownTitle: t.ownKey, ownMake: t.make, ownPaste: t.paste, ownGo: t.use, forgetLabel: t.forget, forgetText: t.forgetText, forget: t.forgetGo,
       padHead: t.padHead, padLabel: t.padMouse, keysLabel: t.padKeys, padStyleLabel: t.padStyle, padSpeedLabel: t.padSpeed, padText: t.padText, sourceLabel: t.source, updatesLabel: t.updates, autoCheckLabel: t.autoCheck, autoTakeLabel: t.autoTake, prefsTitle: t.settings, langLabel: t.language, modeLabel: t.mode, skinLabel: t.skin, accentLabel: t.accent, radiusLabel: t.radius, fontLabel: t.font, browserLabel: t.browser, browserText: t.browserText, exShow: t.showEx, check: t.check, newsGo: t.update, newsNo: t.later });
-    all$('.back').forEach(function (b) { b.textContent = '← ' + t.back; }); $('prefsGo').setAttribute('aria-label', t.settings); $('signMore').setAttribute('aria-label', t.withKey);
+    all$('.back').forEach(function (b) { b.textContent = '← ' + t.back; }); $('prefsGo').setAttribute('aria-label', t.settings); $('homeGo').setAttribute('aria-label', t.home); $('homeGo').title = t.home; $('signMore').setAttribute('aria-label', t.withKey);
     ['search', 'filter'].forEach(function (k) { var w = k === 'search' ? t.search : t.filter; $(k).placeholder = w; $(k).setAttribute('aria-label', w); }); $('account').setAttribute('aria-label', t.account);
   }
   function options(box, all, now) { box.replaceChildren.apply(box, all.map(function (o) { return el('option', { value: o[0], textContent: o[1], selected: o[0] === (now || '') }); })); }
@@ -79,23 +79,26 @@
     if (more) { var g = el('button', { type: 'button', className: 'gear', onclick: more, innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg>' }); g.setAttribute('aria-label', t.appSettings.replace('{0}', title)); li.append(g); }
     return li;
   }
+  /** What is already among the apps is not offered again */
+  function from(a) { a = String(a).replace(/^https:\/\/github\.com\//, ''); var m = /^([^/]+\/[^/]+)\/(?:tree|blob)\/([^/]+)\/?(.*)$/.exec(a); return (m && !/^https:/.test(a) ? [m[1], m[2], m[3]].join('|') : a).toLowerCase(); }
+  function fresh(all) { var had = list.map(function (a) { return String(a.from || '').toLowerCase(); }); return all.filter(function (x) { return had.indexOf(from(x.address)) < 0; }); }
   function cards() {
     direct = false;
     id = ''; settings = false; without = false; history.replaceState(null, '', location.pathname);
     return host.apps().then(function (d) {
       list = d.apps; info = d; document.title = t.home; $('brand').textContent = d.title || 'Apps'; show('home');
       $('mineBox').hidden = !list.length; $('cards').replaceChildren.apply($('cards'), list.map(function (a) { return card(a.title, a.icon, '', undefined, function () { go(a.id, false); }, function () { go(a.id, true); }); }));
-      $('exBox').hidden = !!prefs.hide || !!d.preset; $('examples').replaceChildren.apply($('examples'), EXAMPLES.map(function (x) { return card(t[x.name], x.icon, x.letter, x.hue, function () { add({ address: x.address }); }); }));
-      $('recsGo').hidden = !!d.preset; $('ways').hidden = false; $('foot').textContent = about.version ? called() : ''; $('mineWay').hidden = !!d.preset; $('localWay').hidden = !host.pick || !!d.preset; $('mineText').textContent = t.mineText;
+      var left = fresh(EXAMPLES); $('exBox').hidden = !!prefs.hide || !!d.preset || !left.length; $('examples').replaceChildren.apply($('examples'), left.map(function (x) { return card(t[x.name], x.icon, x.letter, x.hue, function () { add({ address: x.address }); }); }));
+      $('recsGo').hidden = !!d.preset || !fresh(RECS).length; $('ways').hidden = false; $('foot').textContent = about.version ? called() : ''; $('mineWay').hidden = !!d.preset; $('localWay').hidden = !host.pick || !!d.preset; $('mineText').textContent = t.mineText;
       if (!d.preset) host.accounts().then(function (a) { var f = (a.found || []).join(', '); $('mineText').textContent = a.accounts.length ? a.accounts.map(function (x) { return x.login; }).join(', ') : f ? t.found.replace('{0}', f) : t.mineText; seen = a; }).catch(function () { /* later */ });
       if (d.preset && !list.length) ask();
     }).catch(function (e) { show('home'); put({ mineText: why(e) }); });
   }
   $('recsGo').addEventListener('click', function () {
-    $('recList').replaceChildren.apply($('recList'), RECS.map(function (x) { return card(x.title, '', x.letter, x.hue, function () { add({ address: x.address, title: x.title }); }, null, t[x.note]); })); show('recs');
+    $('recList').replaceChildren.apply($('recList'), fresh(RECS).map(function (x) { return card(x.title, '', x.letter, x.hue, function () { add({ address: x.address, title: x.title }); }, null, t[x.note]); })); show('recs');
   });
   function go(x, set) { id = x; settings = set; without = false; history.replaceState(null, '', '?app=' + id + (set ? '&settings' : '')); var m = document.querySelector('link[rel=manifest]'); if (m) m.href = 'manifest.webmanifest?app=' + id; return look(); }
-  all$('.back').forEach(function (b) { b.addEventListener('click', cards); }); $('logo').addEventListener('click', cards);
+  all$('.back').forEach(function (b) { b.addEventListener('click', cards); }); $('logo').addEventListener('click', cards); $('homeGo').addEventListener('click', cards);
 
   /* ---------- opening one ---------- */
   /** Going back from an app shows the cards. When it was opened by its own icon there is nothing behind it */

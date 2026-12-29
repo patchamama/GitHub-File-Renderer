@@ -165,6 +165,31 @@ class Pad(unittest.TestCase):
         self.assertEqual("Devices", self.page.title())
         self.assertIn("390 × 700", self.page.inner_text("#screenOut"))
 
+    def test_bluetooth_always_says_what_happened(self):
+        self.page.add_init_script("""Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: { getAvailability: async () => window.on !== false, requestDevice: async () => { if (window.nobody) throw new DOMException('User cancelled', 'NotFoundError');
+          const v = (...a) => new DataView(new Uint8Array(a).buffer), c = (uuid, value) => Object.assign(new EventTarget(), { uuid, properties: { read: true }, readValue: async () => value }), d = Object.assign(new EventTarget(), { id: '1', name: 'Belt' });
+          d.gatt = { connected: false, connect: async () => { d.gatt.connected = true; return { getPrimaryServices: async () => [{ uuid: '0000180f-0000-1000-8000-00805f9b34fb', getCharacteristics: async () => [c('00002a19-0000-1000-8000-00805f9b34fb', v(87))] }] } } }; return d } } })""")
+        self.page.goto(HOME + "devices.html")
+        out = lambda: self.page.inner_text("#bluetoothOut")  # noqa: E731
+        press = "document.querySelector('#bluetooth').click()"
+        for state, word in (("window.on = false", "turned off"), ("window.on = true; window.nobody = true", "No device was chosen"), ("window.nobody = false", "Connected to Belt")):
+            self.page.evaluate(state)
+            self.page.evaluate(press)
+            self.page.wait_for_function("(w) => document.querySelector('#bluetoothOut').textContent.includes(w)", arg=word)
+        self.page.wait_for_function("document.querySelector('#found').textContent.includes('87 %')")
+        self.assertIn("Battery", self.page.inner_text("#found"))
+        self.assertIn("Belt", out())
+
+    def test_an_iphone_is_told_where_bluetooth_works(self):
+        phone = self.browser.new_context(user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15", viewport={"width": 390, "height": 700})
+        page = phone.new_page()
+        page.add_init_script("delete Navigator.prototype.bluetooth")
+        page.goto(HOME + "devices.html")
+        self.assertIn("Bluefy", page.inner_text("#bluetoothOut"))
+        self.assertTrue(page.is_visible("#bluetoothHelp a"))
+        self.assertFalse(page.is_visible("#bluetooth"))
+        phone.close()
+
 
 if __name__ == "__main__":
     sys.exit(unittest.main())

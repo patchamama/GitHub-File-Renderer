@@ -1,5 +1,5 @@
 /* The page of the apps and the Markdown reader are one for all the hosts: desktop/web/ is copied here to public/app/ (the web app). */
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 const from = new URL('../desktop/web/', import.meta.url), to = new URL('../public/app/', import.meta.url)
 mkdirSync(new URL('vendor/', to), { recursive: true })
@@ -13,3 +13,5 @@ const { version } = JSON.parse(readFileSync(new URL('../package.json', import.me
 writeFileSync(new URL('version.json', to), JSON.stringify({ version, date: had.version === version && had.date ? had.date : new Date().toISOString().slice(0, 10), android: '2.5.0' }) + '\n')
 writeFileSync(worker, readFileSync(worker, 'utf8').replace(/VERSION = '[^']*'/, `VERSION = '${version}'`))   // another version, another worker
 for (const f of ['connect.js', 'connect.css', 'look.js', 'words.js', 'keys.js', 'pad.js', 'view.html', 'frame.html', 'view.js', 'view.css', 'icon.svg', 'qr-read.js', 'qr-write.js', 'vendor/marked.js', 'vendor/purify.js', 'vendor/highlight.js', 'vendor/mermaid.js']) copyFileSync(new URL(f, from), new URL(f, to))
+// The example website is also published as it is, for browsers that open pages by themselves
+cpSync(new URL('../examples/web/', import.meta.url), new URL('../public/examples/web/', import.meta.url), { recursive: true })

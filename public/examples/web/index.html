@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three views</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><img src="icon.svg" alt="" width="36" height="36">Three views</a>
+  <button id="menu" type="button" aria-expanded="false" aria-controls="nav" data-t="menu"></button>
+  <nav id="nav"><ul><li><a href="index.html" data-t="views" aria-current="page"></a></li><li><a href="gallery.html" data-t="gallery"></a></li><li><a href="notes.html" data-t="notes"></a></li><li><a href="games.html" data-t="games"></a></li><li><a href="devices.html" data-t="devices"></a></li></ul></nav>
+  <select id="lang" data-label="language"><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select>
+</header>
+<main>
+  <h1 data-t="title"></h1>
+  <p data-t="intro"></p>
+  <figure><img id="view" src="pictures/morning.svg" alt=""><figcaption id="caption"></figcaption></figure>
+  <div class="row" id="times"><button type="button" data-view="morning" data-t="morning" aria-pressed="true"></button><button type="button" data-view="noon" data-t="noon" aria-pressed="false"></button><button type="button" data-view="evening" data-t="evening" aria-pressed="false"></button></div>
+</main>
+<script src="games/words.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
