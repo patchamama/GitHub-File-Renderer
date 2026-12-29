@@ -11,7 +11,7 @@
 <header>
   <a class="brand" href="index.html"><img src="pictures/devices.svg" alt="" width="36" height="36"><span data-t="devices"></span></a>
   <button id="menu" type="button" aria-expanded="false" aria-controls="nav" data-t="menu"></button>
-  <nav id="nav"><ul><li><a href="index.html" data-t="views"></a></li><li><a href="gallery.html" data-t="gallery"></a></li><li><a href="notes.html" data-t="notes"></a></li><li><a href="games.html" data-t="games"></a></li><li><a href="devices.html" data-t="devices" aria-current="page"></a></li></ul></nav>
+  <nav id="nav"><ul><li data-apps hidden><a href="#" data-t="allApps"></a></li><li><a href="index.html" data-t="views"></a></li><li><a href="gallery.html" data-t="gallery"></a></li><li><a href="notes.html" data-t="notes"></a></li><li><a href="games.html" data-t="games"></a></li><li><a href="devices.html" data-t="devices" aria-current="page"></a></li></ul></nav>
   <select id="lang" data-label="language"><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select>
 </header>
 <main>
@@ -23,10 +23,13 @@
     <section><h2 data-t="motion"></h2><button type="button" id="motion" data-t="start"></button><div id="level"><i></i></div><p id="motionOut"></p></section>
     <section><h2 data-t="compass"></h2><button type="button" id="compass" data-t="start"></button><svg id="needle" viewBox="-50 -50 100 100" width="130" height="130"><circle r="46" fill="none" stroke="currentColor" stroke-width="2"/><path d="M0-38 9 0H-9Z" fill="#d9480f"/><path d="M0 38 9 0H-9Z" fill="currentColor"/></svg><p id="compassOut"></p></section>
     <section><h2 data-t="where"></h2><button type="button" id="where" data-t="start"></button><p id="whereOut"></p></section>
-    <section><h2 data-t="camera"></h2><button type="button" id="camera" data-t="start"></button><video id="film" playsinline muted hidden></video><p id="cameraOut"></p></section>
+    <section><h2 data-t="camera"></h2><button type="button" id="camera" data-t="start"></button><video id="film" playsinline muted hidden></video><div id="lens" hidden><button type="button" id="turn" data-t="turnCamera"></button> <button type="button" id="torch" data-t="torch" hidden></button> <select id="eyes" data-label="camera"></select></div><p id="cameraOut"></p></section>
+    <section><h2 data-t="sound"></h2><button type="button" id="sound" data-t="start"></button><meter id="loud" min="0" max="100" value="0"></meter><p id="soundOut"></p></section>
+    <section id="infra"><h2 data-t="infrared"></h2><p data-t="irText"></p><button type="button" id="infrared" data-t="irTest" hidden></button><p id="infraredOut" role="status"></p></section>
     <section><h2 data-t="bluetooth"></h2><button type="button" id="bluetooth" data-t="pick"></button><p id="bluetoothOut" role="status"></p><ul id="found"></ul><p id="bluetoothHelp" hidden><a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener" data-t="btGet"></a> <button type="button" id="copyHere" data-t="btCopy"></button></p></section>
     <section><h2 data-t="screen"></h2><p id="screenOut" class="big"></p></section>
   </div>
+  <section id="every"><h2 data-t="sensors"></h2><p data-t="sensorsText"></p><button type="button" id="sensors" data-t="start"></button><p id="sensorsOut" role="status"></p><div class="wide"><table id="table" hidden><thead><tr><th data-t="sensor"></th><th data-t="value"></th></tr></thead><tbody></tbody></table></div></section>
 </main>
 <script src="games/words.js"></script>
 <script src="devices.js"></script>

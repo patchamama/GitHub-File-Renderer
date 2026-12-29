@@ -48,6 +48,24 @@
     browse: function (url) { window.open(url, '_blank', 'noopener'); return Promise.resolve(); },
     alone: function (id) { return app(id).then(function (a) { if (apple) return onHome(a.conn); if (!phone) return { hint: true }; return picture(a.conn).then(function (p) { phone.pin(id, a.conn.title, p); return {}; }); }); }
   };
+  /** The browsers of a phone and how a page reaches them; the program for Android has its own window and needs none */
+  window.AppConnection.browsers = (function () {
+    var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), droid = /Android/.test(ua); if (phone || !(ios || droid)) return null;
+    var now = /Bluefy/i.test(ua) || (ios && navigator.bluetooth) ? 'bluefy' : /FxiOS|Firefox/.test(ua) ? 'firefox' : /EdgiOS|EdgA/.test(ua) ? 'edge' : navigator.brave ? 'brave' : /SamsungBrowser/.test(ua) ? 'samsung' : /CriOS|Chrome/.test(ua) ? 'chrome' : 'safari';
+    var APPLE = { bluefy: 'bluefy://open?url=*', safari: 'x-safari-', chrome: 'googlechromes://', firefox: 'firefox://open-url?url=*', edge: 'microsoft-edge-https://', brave: 'brave://open-url?url=*' }, PACKAGE = { chrome: 'com.android.chrome', firefox: 'org.mozilla.firefox', edge: 'com.microsoft.emmx', brave: 'com.brave.browser', samsung: 'com.sec.android.app.sbrowser' }, NAME = { bluefy: 'Bluefy', safari: 'Safari', chrome: 'Chrome', firefox: 'Firefox', edge: 'Edge', brave: 'Brave', samsung: 'Samsung Internet' };
+    function kept(box, k, v) { try { return v === undefined ? box.getItem(k) : box.setItem(k, v); } catch (e) { return ''; } }
+    function link(to, url) {
+      if (droid) { var u = url.replace(/#.*/, ''); return 'intent://' + u.replace(/^https?:\/\//, '') + '#Intent;scheme=' + u.split(':')[0] + ';package=' + PACKAGE[to] + ';S.browser_fallback_url=' + encodeURIComponent(u) + ';end'; }   // the # belongs to the intent, and a key never goes before it
+      var a = APPLE[to]; return a.slice(-1) === '*' ? a.slice(0, -1) + encodeURIComponent(url) : to === 'safari' ? a + url : a + url.replace(/^https?:\/\//, '');
+    }
+    return { here: now, auto: ios ? 'bluefy' : '', list: Object.keys(ios ? APPLE : PACKAGE).map(function (k) { return [k, NAME[k]]; }), link: link,
+      been: function () { return !!kept(sessionStorage, 'jumped'); }, known: function () { return kept(localStorage, 'bluefy') === 'yes'; }, refused: function () { return kept(localStorage, 'bluefy') === 'no'; }, refuse: function () { kept(sessionStorage, 'jumped', '1'); if (kept(localStorage, 'bluefy') !== 'yes') kept(localStorage, 'bluefy', 'no'); },
+      go: function (to, url) {   // the page is covered when the other one opens: that is how it is known that it is there
+        kept(sessionStorage, 'jumped', '1'); var left = function () { if (!document.hidden) return; document.removeEventListener('visibilitychange', left); if (to === 'bluefy') kept(localStorage, 'bluefy', 'yes'); }; document.addEventListener('visibilitychange', left); setTimeout(function () { document.removeEventListener('visibilitychange', left); }, 20000);
+        window.AppConnection.leave(link(to, url));
+      } };
+  })();
+  window.AppConnection.leave = function (url) { location.href = url; };
   /** The pages of the app are renewed here. The Android program around them seldom changes, and is fetched from its page */
   window.AppConnection.update = function (go) {
     return Promise.all([version(true), version(false), version('android')]).then(function (v) {

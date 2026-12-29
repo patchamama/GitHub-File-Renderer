@@ -29,6 +29,8 @@ struct Web: UIViewRepresentable {
 
 final class Guide: NSObject, WKNavigationDelegate, WKUIDelegate {
     func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        // Another browser that was chosen in the settings
+        if let url = action.request.url, ["bluefy", "googlechromes", "firefox", "microsoft-edge-https", "brave", "x-safari-https"].contains(url.scheme ?? ""), action.sourceFrame.request.url?.path.contains("/app/app/") != true { _ = await UIApplication.shared.open(url); return .cancel }
         guard let url = action.request.url, let s = url.scheme, s.hasPrefix("http"), !url.absoluteString.hasPrefix(Web.home.absoluteString) else { return .allow }
         if action.targetFrame?.isMainFrame == false { return .allow }
         _ = await UIApplication.shared.open(url)

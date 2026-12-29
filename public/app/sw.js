@@ -1,6 +1,6 @@
 /* Answers for the app: its own pages from the device, and everything under app/ from the repository it opens or from what is kept. */
 importScripts('core.js');
-const VERSION = '2.6.0', PAGES = ['./', 'version.json', 'index.html', 'connect.css', 'connect.js', 'look.js', 'words.js', 'core.js', 'host.js', 'keys.js', 'pad.js', 'view.html', 'frame.html', 'view.css', 'view.js', 'vendor/marked.js', 'vendor/purify.js', 'vendor/highlight.js', 'vendor/mermaid.js', 'qr-read.js', 'qr-write.js', 'icon.svg', 'icon-192.png', 'icon-512.png'], HOME = new URL('./', location).href;
+const VERSION = '2.7.0', PAGES = ['./', 'version.json', 'index.html', 'connect.css', 'connect.js', 'look.js', 'words.js', 'core.js', 'host.js', 'keys.js', 'pad.js', 'view.html', 'frame.html', 'view.css', 'view.js', 'vendor/marked.js', 'vendor/purify.js', 'vendor/highlight.js', 'vendor/mermaid.js', 'qr-read.js', 'qr-write.js', 'icon.svg', 'icon-192.png', 'icon-512.png'], HOME = new URL('./', location).href;
 /* The pages of one version are kept together. This worker may be newer than the pages in use: they are changed when the person
    says so, or at once when that was chosen in the settings (memory 'auto'). 'shell' remembers the version in use. */
 let using = null;

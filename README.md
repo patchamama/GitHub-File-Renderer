@@ -32,7 +32,7 @@ Scan a QR code, and it opens with its own name and icon. After the first time it
 - ✈️ **Works offline.** The first visit keeps what the app needs. New versions arrive when there is a network.
 - 📝 **Reads Markdown as GitHub does, and more.** Contents, alerts, task lists, colored code, a tab with the source, Mermaid diagrams, videos and questions that can be answered. The [manual](examples/markdown/README.md) shows it all ([español](examples/markdown/README.es.md), [Deutsch](examples/markdown/README.de.md)).
 - 🗂 **Serves any page properly.** An internal server instead of `file://`, so scripts, styles and data load. Python backends too, on computers.
-- 🎨 **Eight looks** (minimalist, iOS, Android, Mac OS X, Windows 95, Windows 2000, sketch, your own), light and dark, in six languages.
+- 🎨 **Eight looks** (minimalist, iOS, Android, Mac OS X, Windows 95, Windows 2000, sketch, your own), light and dark, in six languages. The apps as large or small icons, or as a list.
 - 🎒 **Portable and up to date.** Nothing to install, and it fits on a USB stick. It looks for new versions and asks before installing them, or does it by itself: you choose.
 
 ## Get it
@@ -84,11 +84,15 @@ An app can also use the parts of the device with the standard functions of the w
 | Position (GPS) | `navigator.geolocation` | ✅ | ✅ | ✅ | ✅ |
 | Accelerometer, gyroscope | `devicemotion` | if it has one | ✅ | ✅ | ✅ ¹ |
 | Compass | `deviceorientation(absolute)` | if it has one | ✅ | ✅ | ✅ ¹ |
+| Temperature, light, air pressure, humidity and every other sensor | `window.Phone.sensors(true)`, answered in `window.__sensors(list)` | — | ✅ ⁵ | — | — ⁴ |
+| Infrared lamp | `window.Phone.infrared()`, `window.Phone.flash()` | — | ✅ ⁵ | — | — ⁴ |
 | Bluetooth LE | `navigator.bluetooth` | ✅ ² | ✅ ³ | ✅ ² | — ⁴ |
 | Gamepad | `navigator.getGamepads` | ✅ | ✅ | ✅ | ✅ |
 | USB, serial port | `navigator.usb`, `navigator.serial` | ✅ ² | — | USB only | — ⁴ |
 
-¹ An iPhone gives its movement only after a touch. The app asks for it when an older page does not. ² With Chromium, Chrome, Edge or another browser of that family; not with Firefox. ³ Lent by the program, because the browser inside Android apps has none: choosing a device, connecting, reading, writing and notifications. ⁴ Apple does not give it to web pages. The free browser [Bluefy](https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055) has Bluetooth for them: open a published page there, such as [this one](https://patchamama.github.io/GitHub-File-Renderer/examples/web/devices.html).
+¹ An iPhone gives its movement only after a touch. The app asks for it when an older page does not. ² With Chromium, Chrome, Edge or another browser of that family; not with Firefox. ³ Lent by the program, because the browser inside Android apps has none: choosing a device, connecting, reading, writing and notifications. ⁴ Apple does not give it to web pages. The free browser [Bluefy](https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055) has Bluetooth for them: open a published page there, such as [this one](https://patchamama.github.io/GitHub-File-Renderer/examples/web/devices.html). ⁵ Those that the phone has.
+
+On a phone, *Open with* in the settings chooses the browser. On an iPhone the app offers Bluefy, and goes there by itself from the first time that it did open; the system may ask before it changes. No page can find out whether Bluefy is installed. Each browser keeps its own apps and keys.
 
 The example [*Devices*](examples/web/devices.html) tries them all.
 

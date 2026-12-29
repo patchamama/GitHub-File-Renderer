@@ -12,6 +12,7 @@
 <body>
 <header id="bar"><button id="logo" type="button"><img src="icon.svg" alt="" width="34" height="34"><span id="brand">Apps</span></button><span class="space"></span><button id="homeGo" class="round" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-7 9 7M6 9.500V20h12V9.500M10 20v-6h4v6"/></svg></button><button id="prefsGo" class="round" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button></header>
 <p id="news" hidden role="status"><span id="newsText"></span> <button id="newsGo" class="go" type="button"></button> <button id="newsNo" class="plain" type="button"></button></p>
+<p id="jump" hidden role="status"><b id="jumpTitle"></b> <span id="jumpText"></span> <button id="jumpGo" class="go" type="button"></button> <button id="jumpNo" class="plain" type="button"></button> <a id="jumpGet" href="https://apps.apple.com/app/id1492822055" target="_blank" rel="noopener"></a></p>
 <main id="main">
   <section id="home" hidden>
     <div id="mineBox"><h1 id="homeTitle"></h1><ul id="cards" class="cards"></ul></div>
@@ -76,6 +77,7 @@
   <section id="prefs" class="sheet" hidden><h1 id="prefsTitle"></h1>
     <label><span id="langLabel"></span><select id="lang"></select></label>
     <label><span id="modeLabel"></span><select id="mode"></select></label>
+    <label><span id="viewLabel"></span><select id="view"></select></label>
     <fieldset><legend id="skinLabel"></legend><div id="skins"></div></fieldset>
     <div id="own2" hidden><label><span id="accentLabel"></span><input id="accent" type="color"></label><label><span id="radiusLabel"></span><input id="radius" type="range" min="0" max="28"></label><label><span id="fontLabel"></span><select id="font"></select></label></div>
     <label id="browserRow"><span id="browserLabel"></span><select id="browser"></select><small id="browserText"></small></label>

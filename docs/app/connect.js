@@ -52,7 +52,7 @@
     put({ homeTitle: t.home, exTitle: t.examples, exHide: t.hide, addHead: t.addTitle, recsGo: t.recs, recsTitle: t.recs, recsText: t.recsText, mineLabel: t.mine, scanLabel: t.scan, scanText: t.scanText, askLabel: t.address, askText: t.addressText, localLabel: t.local, localText: t.localText, scanTitle: t.scan, picture: t.picture, codeLabel: t.code, codeGo: t.open, whereLabel: t.where, whereHelp: t.whereHelp, keyLabel: t.key, keyHelp: t.keyHelp, makeOne: t.make, deployLabel: t.deploy, deployText: t.deployText, askGo: t.open,
       signTitle: t.mine, system: t.system, systemText: t.systemText, withKey: t.withKey, accountKey: t.accountKey, makeAll: t.makeAll, signGo: t.signIn, reposTitle: t.mine, signOut: t.signOut, allLabel: t.all, whole: t.whole, published: t.deploy, filesLabel: t.files, treeBack: '← ' + t.back, allowTitle: t.allow, allowText: t.allowText, allowGo: t.allowGo, allowNo: t.allowNo, waitTitle: t.wait, waitText: t.waitText, early: t.early,
       setOpen: t.open, aloneLabel: t.alone, alone: t.aloneGo, offLabel: t.off, offText: t.offText, offGo: t.offGo, shareLabel: t.share, shareText: t.shareText, share: t.shareGo, ownTitle: t.ownKey, ownMake: t.make, ownPaste: t.paste, ownGo: t.use, forgetLabel: t.forget, forgetText: t.forgetText, forget: t.forgetGo,
-      padHead: t.padHead, padLabel: t.padMouse, keysLabel: t.padKeys, padStyleLabel: t.padStyle, padSpeedLabel: t.padSpeed, padText: t.padText, sourceLabel: t.source, updatesLabel: t.updates, autoCheckLabel: t.autoCheck, autoTakeLabel: t.autoTake, prefsTitle: t.settings, langLabel: t.language, modeLabel: t.mode, skinLabel: t.skin, accentLabel: t.accent, radiusLabel: t.radius, fontLabel: t.font, browserLabel: t.browser, browserText: t.browserText, exShow: t.showEx, check: t.check, newsGo: t.update, newsNo: t.later });
+      padHead: t.padHead, padLabel: t.padMouse, keysLabel: t.padKeys, padStyleLabel: t.padStyle, padSpeedLabel: t.padSpeed, padText: t.padText, sourceLabel: t.source, updatesLabel: t.updates, autoCheckLabel: t.autoCheck, autoTakeLabel: t.autoTake, prefsTitle: t.settings, langLabel: t.language, modeLabel: t.mode, skinLabel: t.skin, accentLabel: t.accent, radiusLabel: t.radius, fontLabel: t.font, browserLabel: host.browsers ? t.openWith : t.browser, browserText: host.browsers ? t.openText : t.browserText, viewLabel: t.view, jumpNo: t.jumpNo, jumpGet: t.jumpGet, exShow: t.showEx, check: t.check, newsGo: t.update, newsNo: t.later });
     all$('.back').forEach(function (b) { b.textContent = '← ' + t.back; }); $('prefsGo').setAttribute('aria-label', t.settings); $('homeGo').setAttribute('aria-label', t.home); $('homeGo').title = t.home; $('signMore').setAttribute('aria-label', t.withKey);
     ['search', 'filter'].forEach(function (k) { var w = k === 'search' ? t.search : t.filter; $(k).placeholder = w; $(k).setAttribute('aria-label', w); }); $('account').setAttribute('aria-label', t.account);
   }
@@ -68,10 +68,11 @@
     $('skins').replaceChildren.apply($('skins'), LOOK.skins.map(function (k) { var i = el('i'), b = el('button', { type: 'button', onclick: function () { set({ skin: k }); $('skins').querySelector('[aria-pressed=true]').focus(); } }, i, SKIN[k] || t[k]); i.style.background = LOOKS[k]; b.setAttribute('aria-pressed', String((prefs.skin || 'minimal') === k)); return b; }));
     var ask = [['ask', t.padAsk], ['on', t.padOn], ['off', t.padOff]]; options($('pad'), ask, prefs.pad || 'ask'); options($('keys'), ask, prefs.keys || 'ask'); options($('padStyle'), [['track', t.padTrack], ['finger', t.padFinger]], prefs.padStyle || 'track'); $('padSpeed').value = prefs.padSpeed || 14;
     $('source').checked = !!prefs.source; $('autoCheck').checked = !prefs.nocheck; $('autoTake').checked = !!prefs.auto && !prefs.nocheck; $('autoTake').disabled = !!prefs.nocheck;
-    $('browserRow').hidden = !about.browsers; if (about.browsers) options($('browser'), [['', t.browserAuto + (about.browsers[0] ? ' (' + about.browsers[0].name + ')' : '')]].concat(about.browsers.map(function (b) { return [b.id, b.name]; }), [['system', t.browserTabs]]), prefs.browser);
+    options($('view'), [['', t.viewGrid], ['small', t.viewSmall], ['list', t.viewList], ['details', t.viewDetails]], prefs.view);
+    var w = host.browsers; $('browserRow').hidden = !about.browsers && !w; if (w) options($('browser'), (w.auto ? [['', t.openAuto], ['here', t.openHere]] : [['', t.openHere]]).concat(w.list), prefs.browser); if (about.browsers) options($('browser'), [['', t.browserAuto + (about.browsers[0] ? ' (' + about.browsers[0].name + ')' : '')]].concat(about.browsers.map(function (b) { return [b.id, b.name]; }), [['system', t.browserTabs]]), prefs.browser);
     about.version && put({ version: called(), updated: t.updated.replace('{0}', since()) }); $('check').hidden = !host.update; $('checkState').textContent = '';
   }
-  ['lang', 'mode', 'font', 'browser', 'accent', 'pad', 'keys', 'padStyle'].forEach(function (k) { $(k).addEventListener('change', function () { var c = {}; c[k] = this.value; set(c); }); }); $('radius').addEventListener('change', function () { set({ radius: +this.value }); });
+  ['lang', 'mode', 'view', 'font', 'browser', 'accent', 'pad', 'keys', 'padStyle'].forEach(function (k) { $(k).addEventListener('change', function () { var c = {}; c[k] = this.value; set(c); if (k === 'browser') elsewhere(true); }); }); $('radius').addEventListener('change', function () { set({ radius: +this.value }); });
   $('padSpeed').addEventListener('change', function () { set({ padSpeed: +this.value }); });
   $('source').addEventListener('change', function () { set({ source: this.checked }); });
   $('autoCheck').addEventListener('change', function () { set({ nocheck: !this.checked }); }); $('autoTake').addEventListener('change', function () { set({ auto: this.checked }); });
@@ -79,12 +80,14 @@
 
   /* ---------- the cards ---------- */
   function hue(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
-  function card(title, icon, letter, tone, open, more, note) {
+  function card(title, icon, letter, tone, open, more, note, source) {
     var i = el('i', { textContent: letter || title.slice(0, 1).toUpperCase() }); i.style.setProperty('--hue', tone === undefined ? hue(title) : tone);
-    var pic = icon ? el('img', { alt: '', src: icon, onerror: function () { pic.replaceWith(i); } }) : i, li = el('li', {}, el('button', { type: 'button', className: 'card', onclick: open }, pic, el('span', { textContent: title }), note && el('small', { textContent: note })));
+    var pic = icon ? el('img', { alt: '', src: icon, onerror: function () { pic.replaceWith(i); } }) : i, li = el('li', {}, el('button', { type: 'button', className: 'card', onclick: open }, pic, el('span', { textContent: title }), note && el('small', { textContent: note }), source && el('small', { className: 'from', textContent: source })));
     if (more) { var g = el('button', { type: 'button', className: 'gear', onclick: more, innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg>' }); g.setAttribute('aria-label', t.appSettings.replace('{0}', title)); li.append(g); }
     return li;
   }
+  /** Where an app comes from, to be read: owner/name and its page */
+  function said(f) { var p = String(f || '').split('|'); return p.length < 3 ? String(f || '').replace(/^https?:\/\//, '').replace(/\/$/, '') : p[0] + (p[2] ? ' · ' + p[2] : ''); }
   /** What is already among the apps is not offered again */
   function from(a) { a = String(a).replace(/^https:\/\/github\.com\//, ''); var m = /^([^/]+\/[^/]+)\/(?:tree|blob)\/([^/]+)\/?(.*)$/.exec(a); return (m && !/^https:/.test(a) ? [m[1], m[2], m[3]].join('|') : a).replace(/\/+$/, '').toLowerCase(); }
   function fresh(all) { var had = list.map(function (a) { return String(a.from || '').replace(/\/+$/, '').toLowerCase(); }); return all.filter(function (x) { var i = had.indexOf(from(x.address)); return i < 0 || (x.lends && !list[i].lends); }); }
@@ -104,7 +107,7 @@
     id = ''; settings = false; without = false; history.replaceState(null, '', location.pathname);
     return host.apps().then(function (d) {
       list = d.apps; info = d; document.title = t.home; $('brand').textContent = d.title || 'Apps'; show('home');
-      $('mineBox').hidden = !list.length; $('cards').replaceChildren.apply($('cards'), list.map(function (a) { return card(a.title, a.icon, '', undefined, function () { go(a.id, false); }, function () { go(a.id, true); }); }));
+      $('mineBox').hidden = !list.length; $('cards').replaceChildren.apply($('cards'), list.map(function (a) { return card(a.title, a.icon, '', undefined, function () { go(a.id, false); }, function () { go(a.id, true); }, null, said(a.from)); }));
       var left = fresh(EXAMPLES); $('exBox').hidden = !!prefs.hide || !!d.preset || !left.length; $('examples').replaceChildren.apply($('examples'), left.map(function (x) { return card(t[x.name], x.icon, x.letter, x.hue, function () { add({ address: x.address }); }); }));
       $('recsGo').hidden = !!d.preset || !fresh(RECS).length; $('ways').hidden = false; $('foot').textContent = about.version ? called() : ''; $('mineWay').hidden = !!d.preset; $('localWay').hidden = !host.pick || !!d.preset; $('mineText').textContent = t.mineText;
       if (!d.preset) host.accounts().then(function (a) { var f = (a.found || []).join(', '); $('mineText').textContent = a.accounts.length ? a.accounts.map(function (x) { return x.login; }).join(', ') : f ? t.found.replace('{0}', f) : t.mineText; seen = a; if (owner()) $('recsGo').hidden = false; }).catch(function () { /* later */ });
@@ -117,6 +120,22 @@
   });
   function go(x, set) { id = x; settings = set; without = false; history.replaceState(null, '', '?app=' + id + (set ? '&settings' : '')); var m = document.querySelector('link[rel=manifest]'); if (m) m.href = 'manifest.webmanifest?app=' + id; return look(); }
   all$('.back').forEach(function (b) { b.addEventListener('click', cards); }); $('logo').addEventListener('click', cards); $('homeGo').addEventListener('click', cards);
+
+  /* ---------- another browser, on phones ---------- */
+  /** The address that takes along what is open here: a QR as it came, or the app that was asked for. What is after the # reaches no server */
+  function here() {
+    if (linked()) return Promise.resolve(location.href); var one = id; if (!one) return Promise.resolve(SITE);
+    return host.code(one).then(function (d) { return d.code; }, function () { return host.state(one).then(function (s) { return s.repo ? word({ repo: s.repo, ref: s.ref, path: s.path }) : ''; }); }).then(function (w) { return SITE + (w && '#' + w); }).catch(function () { return SITE; });
+  }
+  /** Goes to the browser that was chosen, once in each visit. No page can ask whether another program is installed: Bluefy is offered,
+      and goes by itself from the first time that it did open. It says whether it is leaving */
+  function elsewhere(chosen) {
+    var w = host.browsers, to = prefs.browser || (w && w.auto) || ''; $('jump').hidden = true; if (!w || !to || to === 'here' || to === w.here || (!chosen && w.been())) return false;
+    var sure = chosen ? !!prefs.browser : !!prefs.browser || w.known(), name = w.list.filter(function (x) { return x[0] === to; })[0][1]; if (!sure && w.refused()) return false;
+    var at = here(); put({ jumpTitle: t.jump.replace('{0}', name), jumpText: sure || to !== 'bluefy' ? t.jumpText.replace('{0}', name) : t.jumpBluefy, jumpGo: t.jumpGo.replace('{0}', name) }); $('jumpGet').hidden = to !== 'bluefy'; $('jump').hidden = false;
+    $('jumpGo').onclick = function () { at.then(function (u) { w.go(to, u); }); }; if (sure) at.then(function (u) { w.go(to, u); }); return sure;
+  }
+  $('jumpNo').addEventListener('click', function () { $('jump').hidden = true; if (host.browsers) host.browsers.refuse(); });
 
   /* ---------- opening one ---------- */
   /** Going back from an app shows the cards. When it was opened by its own icon there is nothing behind it */
@@ -276,8 +295,9 @@
   window.addEventListener('hashchange', function () { if (linked()) location.reload(); });
   window.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'n') { e.preventDefault(); cards(); } });
   words();
-  host.prefs().then(function (d) { about = d; if (d.version) { words(); since(); } if (d.prefs && (d.prefs.skin || d.prefs.lang || d.prefs.mode || d.prefs.browser || d.prefs.hide || d.prefs.auto || d.prefs.source || d.prefs.pad || d.prefs.keys || d.prefs.padStyle || d.prefs.padSpeed || d.prefs.nocheck)) { prefs = d.prefs; LOOK.put(prefs); } words(); if (!$('prefs').hidden) preferences(); }).catch(function () { /* those of this browser */ }).then(host.apps).then(function (d) {
+  host.prefs().then(function (d) { about = d; if (d.version) { words(); since(); } if (d.prefs && (d.prefs.skin || d.prefs.view || d.prefs.lang || d.prefs.mode || d.prefs.browser || d.prefs.hide || d.prefs.auto || d.prefs.source || d.prefs.pad || d.prefs.keys || d.prefs.padStyle || d.prefs.padSpeed || d.prefs.nocheck)) { prefs = d.prefs; LOOK.put(prefs); } words(); if (!$('prefs').hidden) preferences(); }).catch(function () { /* those of this browser */ }).then(host.apps).then(function (d) {
     list = d.apps; info = d; var last = 0; try { last = +localStorage.getItem('checked') || 0; } catch (e) { /* private window */ } if (Date.now() - last > 864e5 && !prefs.nocheck) setTimeout(function () { news(false); }, 1200);
+    if (elsewhere() && !linked()) return cards();
     var known = id && list.some(function (a) { return a.id === id; });
     if (linked() && !known && navigator.standalone && id) return add({ code: linked() });   // the first time from an icon of the home screen of an iPhone
     if (linked() && !known) { var w = linked(); history.replaceState(null, '', location.pathname); show('scanner'); $('code').value = w; $('codeGo').focus(); return; }

@@ -1,5 +1,6 @@
 // What a device can give to a page. Nothing leaves this page.
 const $ = (id) => document.getElementById(id)
+const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const no = (id, e) => { $(id + 'Out').textContent = say(e?.name === 'NotAllowedError' || e?.code === 1 ? 'refused' : 'none') }
 
 /* mouse: only its own events, as pages from before phones had it */
@@ -58,14 +59,115 @@ $('where').addEventListener('click', () => {
   watch = navigator.geolocation.watchPosition(({ coords: c }) => { $('whereOut').textContent = `${c.latitude.toFixed(5)}, ${c.longitude.toFixed(5)} (${say('within', Math.round(c.accuracy))})` }, (e) => no('where', e), { enableHighAccuracy: true })
   $('where').textContent = say('stop')
 })
-$('camera').addEventListener('click', async () => {
-  const film = $('film')
-  if (film.srcObject) { film.srcObject.getTracks().forEach((t) => t.stop()); film.srcObject = null; film.hidden = true; $('camera').textContent = say('start'); return }
-  try { film.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); film.hidden = false; await film.play(); $('camera').textContent = say('stop') } catch (e) { no('camera', e) }
+/* camera: the one behind, the one in front, or any other by its name */
+const film = $('film')
+let side = 'environment', asked = 0
+const dark = () => { film.srcObject?.getTracks().forEach((t) => t.stop()); film.srcObject = null }
+const shut = () => { asked++; dark(); film.hidden = $('lens').hidden = true; $('camera').textContent = say('start'); $('cameraOut').textContent = '' }
+async function see(video) {
+  const n = ++asked
+  dark()   // many phones cannot have two cameras open at once
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video })
+    if (n !== asked) return s.getTracks().forEach((t) => t.stop())
+    film.srcObject = s; film.hidden = $('lens').hidden = false; await film.play()
+    const track = s.getVideoTracks()[0], set = track.getSettings(), all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput')
+    side = set.facingMode || side
+    film.classList.toggle('mirror', side === 'user')
+    $('eyes').replaceChildren(...all.map((d, k) => new Option(d.label || `${say('camera')} ${k + 1}`, d.deviceId, false, d.deviceId === set.deviceId)))
+    $('eyes').hidden = all.length < 2
+    $('torch').hidden = !track.getCapabilities?.().torch
+    $('torch').onclick = () => { const on = $('torch').getAttribute('aria-pressed') !== 'true'; track.applyConstraints({ advanced: [{ torch: on }] }).then(() => $('torch').setAttribute('aria-pressed', String(on)), () => {}) }
+    $('torch').setAttribute('aria-pressed', 'false')
+    $('camera').textContent = say('stop')
+    $('cameraOut').textContent = [say(side === 'user' ? 'front' : 'back'), `${film.videoWidth} × ${film.videoHeight}`, set.frameRate && `${Math.round(set.frameRate)} fps`].filter(Boolean).join(' · ')
+  } catch (e) { if (n === asked) { shut(); no('camera', e) } }
+}
+$('camera').addEventListener('click', () => film.srcObject ? shut() : see({ facingMode: side }))
+$('turn').addEventListener('click', () => { side = side === 'user' ? 'environment' : 'user'; see({ facingMode: side }) })
+$('eyes').addEventListener('change', (e) => { side = ''; see({ deviceId: { exact: e.target.value } }) })
+
+let ear = null
+$('sound').addEventListener('click', async () => {
+  if (ear) { ear.stream.getTracks().forEach((t) => t.stop()); ear.context.close(); ear = null; $('sound').textContent = say('start'); return }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }), context = new AudioContext(), a = context.createAnalyser(), wave = new Float32Array(a.fftSize)
+    context.createMediaStreamSource(stream).connect(a); context.resume(); ear = { stream, context }; $('sound').textContent = say('stop')
+    const mine = ear, hear = () => { if (ear !== mine) return; a.getFloatTimeDomainData(wave); const db = 20 * Math.log10(Math.sqrt(wave.reduce((n, x) => n + x * x, 0) / wave.length) || 1e-5); $('loud').value = Math.max(0, 100 + db); $('soundOut').textContent = `${db.toFixed(0)} dBFS`; setTimeout(hear, 120) }
+    hear()
+  } catch (e) { no('sound', e) }
 })
+
+/* infrared: only some Android phones have a lamp for remote controls, and only the Android app reaches it */
+const native = window.Phone?.sensors ? window.Phone : null
+const infra = () => { const r = native ? native.infrared() : ''; $('infrared').hidden = !r; $('infraredOut').textContent = r ? say('irHas', r) : say(native ? 'irNone' : 'irWeb') }
+spoken.push(infra); infra()
+$('infrared').addEventListener('click', () => { $('infraredOut').textContent = say(native.flash() ? 'irSent' : 'irNone') })
+
+/* every sensor: those a browser gives, and in the Android app all those of the phone */
+const UNIT = { accelerometer: 'm/s²', linear: 'm/s²', gravity: 'm/s²', gyroscope: 'rad/s', magnetometer: 'µT', light: 'lx', pressure: 'hPa', temperature: '°C', batteryHeat: '°C', humidity: '%', proximity: 'cm', heart: '1/min', hinge: '°' }
+let rows = new Map(), off = []
+const number = (v) => typeof v === 'number' ? String(+v.toFixed(Math.abs(v) < 10 ? 3 : 1)) : String(v)
+/** A line of the table: its name (a word of ours or the one of the phone), where it comes from, and its last values */
+function line(key, name, about, values, unit) {
+  let r = rows.get(key)
+  if (!r) {
+    const tr = document.createElement('tr'), th = document.createElement('th'), small = document.createElement('small'), td = document.createElement('td')
+    th.scope = 'row'; small.textContent = about || ''; tr.append(th, td); $('table').tBodies[0].append(tr)
+    r = { name: () => { th.replaceChildren(WORDS[lang][name] ? say(name) : name, small) }, td }
+    r.name(); rows.set(key, r)
+  }
+  r.td.textContent = values ? values.map(number).join(' · ') + (unit ? ' ' + unit : '') : say('waiting')
+}
+spoken.push(() => rows.forEach((r) => r.name()))
+const follow = (target, type, f) => { target.addEventListener(type, f); off.push(() => target.removeEventListener(type, f)) }
+const xyz = (v) => [v.x, v.y, v.z]
+async function browserSensors() {
+  for (const [C, name, read] of [['Accelerometer', 'accelerometer', xyz], ['LinearAccelerationSensor', 'linear', xyz], ['GravitySensor', 'gravity', xyz], ['Gyroscope', 'gyroscope', xyz], ['Magnetometer', 'magnetometer', xyz], ['AmbientLightSensor', 'light', (s) => [s.illuminance]], ['AbsoluteOrientationSensor', 'turnNorth', (s) => s.quaternion], ['RelativeOrientationSensor', 'turn', (s) => s.quaternion]]) {
+    if (!window[C]) continue
+    try {
+      const s = new window[C]({ frequency: 5 }), key = 'web ' + C
+      s.addEventListener('reading', () => line(key, name, C, read(s), UNIT[name]))
+      s.addEventListener('error', () => { /* it is not in this device, or not allowed */ })
+      s.start(); off.push(() => s.stop())
+    } catch { /* the page may not use it */ }
+  }
+  follow(window, 'devicemotion', (e) => {
+    const g = e.accelerationIncludingGravity, a = e.acceleration, r = e.rotationRate
+    if (g?.x != null) line('motion', 'accelerometer', 'devicemotion', xyz(g), 'm/s²')
+    if (a?.x != null) line('free', 'linear', 'devicemotion', xyz(a), 'm/s²')
+    if (r?.alpha != null) line('rate', 'gyroscope', 'devicemotion', [r.alpha, r.beta, r.gamma], '°/s')
+  })
+  follow(window, 'deviceorientation', (e) => { if (e.alpha != null) line('turn', 'turn', 'deviceorientation', [e.alpha, e.beta, e.gamma], '°'); if (e.webkitCompassHeading != null) line('north', 'compass', 'webkitCompassHeading', [e.webkitCompassHeading], '°') })
+  const b = await navigator.getBattery?.().catch(() => null)
+  if (b) { const put = () => line('battery', 'battery', 'getBattery', [Math.round(b.level * 100) + ' %', say(b.charging ? 'charging' : 'notCharging')]); put(); follow(b, 'levelchange', put); follow(b, 'chargingchange', put) }
+}
+function deviceFacts() {
+  const touch = (e) => line('touch', 'touch', 'pointer', [e.pointerType, `${Math.round(e.clientX)}, ${Math.round(e.clientY)}`, `${say('force')} ${number(e.pressure)}`, `${say('tilt')} ${e.tiltX || 0}°, ${e.tiltY || 0}°`])
+  follow(window, 'pointermove', touch); follow(window, 'pointerdown', touch)
+  const turned = () => line('screen', 'screen', 'screen', [`${screen.width} × ${screen.height}`, `${screen.orientation?.angle ?? 0}°`]); turned(); follow(window, 'resize', turned)
+  const c = navigator.connection, net = () => line('net', 'network', 'navigator.connection', [say(navigator.onLine ? 'online' : 'offline'), c?.type, c?.effectiveType, c?.downlink && `${c.downlink} Mbit/s`].filter(Boolean)); net(); if (c) follow(c, 'change', net); follow(window, 'online', net); follow(window, 'offline', net)
+  line('chip', 'processor', 'navigator', [`${navigator.hardwareConcurrency || '?'} ${say('cores')}`, navigator.deviceMemory && `≥ ${navigator.deviceMemory} GB`].filter(Boolean))
+}
+/** What the program for Android tells: all the sensors at first, and then those that have changed */
+window.__sensors = (l) => { if (!off.length) return; l.forEach((s) => line('phone ' + s.id, s.kind || s.name, s.kind ? s.name : s.vendor, s.lacks ? [say('refused')] : s.values, UNIT[s.kind])) }
+const rest = () => { off.forEach((f) => f()); off = []; $('sensors').textContent = say('start') }
+$('sensors').addEventListener('click', async () => {
+  if (off.length) return rest()
+  rows = new Map(); $('table').tBodies[0].replaceChildren(); $('table').hidden = false; $('sensors').textContent = say('stop')
+  off.push(() => {})
+  const ask = Promise.all([window.DeviceMotionEvent, window.DeviceOrientationEvent].map((C) => allow(C).catch(() => {})))   // an iPhone answers only right after the touch
+  if (native) { native.sensors(true); off.push(() => native.sensors(false)) }
+  $('sensorsOut').textContent = say(native ? 'fromPhone' : apple ? 'fromApple' : /Android/.test(navigator.userAgent) ? 'fromAndroid' : 'fromBrowser')
+  deviceFacts()
+  await ask
+  if (off.length && !native) await browserSensors()
+})
+spoken.push(() => { if (off.length) $('sensors').textContent = say('stop') })
+window.addEventListener('pagehide', () => { rest(); if (film.srcObject) shut() })
 /* Bluetooth: it always says what happened. Only devices with Bluetooth LE that announce themselves can be found */
 const NAMES = { 0x1800: 'nameless', 0x1801: 'nameless', 0x180f: 'battery', 0x180a: 'about', 0x180d: 'heart', 0x181a: 'air', 0x1809: 'heat', 0x1816: 'cycling', 0x1818: 'cycling', 0x1812: 'keys', 0x1826: 'fitness' }, FULL = (n) => `0000${n.toString(16)}-0000-1000-8000-00805f9b34fb`
-const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), HERE = 'https://patchamama.github.io/GitHub-File-Renderer/examples/web/devices.html'
+const HERE = 'https://patchamama.github.io/GitHub-File-Renderer/examples/web/devices.html'
 let near = null
 const tell = (k, ...a) => { $('bluetoothOut').textContent = say(k, ...a) }
 function noBluetooth() {   // why, and what can be done

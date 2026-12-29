@@ -12,7 +12,7 @@
   // A website that is already published, shown from its own address. In the web app its address is in the memory; in the program it is asked for
   const id = new URLSearchParams(location.search).get('app')
   ;(id ? Core.app(id).then((a) => a.conn) : fetch('/__app/api/look').then((r) => r.json())).then((c) => {
-    const f = document.createElement('iframe'); f.src = c.site; f.title = document.title = c.title; f.allow = 'autoplay; fullscreen; gamepad; clipboard-read; clipboard-write; screen-wake-lock; camera; microphone; geolocation; accelerometer; gyroscope; magnetometer; bluetooth; usb; serial; hid; midi; display-capture; picture-in-picture'; f.referrerPolicy = 'strict-origin-when-cross-origin'; document.body.prepend(f); f.focus()
+    const f = document.createElement('iframe'); f.src = c.site; f.title = document.title = c.title; f.allow = 'autoplay; fullscreen; gamepad; clipboard-read; clipboard-write; screen-wake-lock; camera; microphone; geolocation; accelerometer; gyroscope; magnetometer; ambient-light-sensor; bluetooth; usb; serial; hid; midi; display-capture; picture-in-picture'; f.referrerPolicy = 'strict-origin-when-cross-origin'; document.body.prepend(f); f.focus()
     // A folder of the person's account that this website may read: it asks here for each file, and never gets the key
     if (c.lends) addEventListener('message', (e) => {
       const q = e.data, port = e.ports[0]

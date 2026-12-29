@@ -133,6 +133,7 @@ func readable(p string) bool {
 // Prefs are the settings of the person.
 type Prefs struct {
 	Skin    string `json:"skin"`
+	View    string `json:"view"` // small, list, details or "" for large icons
 	Mode    string `json:"mode"` // light, dark or "" as the system
 	Lang    string `json:"lang"`
 	Browser string `json:"browser"`

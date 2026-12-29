@@ -372,6 +372,103 @@ class App(unittest.TestCase):
         self.assertEqual(["fr", "sketch", "dark"], [self.page.get_attribute("html", k) for k in ("lang", "data-skin", "data-mode")])
         self.assertEqual([], self.errors)
 
+    def test_the_apps_as_icons_or_as_a_list(self):
+        self.connect()
+        self.page.wait_for_url("**/app/*/index.html")
+        self.page.goto(HOME)
+        self.page.wait_for_selector("#cards .card")
+        tall = {}
+        for view in ("", "small", "list", "details"):
+            self.page.click("#prefsGo")
+            self.page.select_option("#view", view)
+            self.page.click("#homeGo")
+            self.page.wait_for_selector("#cards .card")
+            tall[view] = self.page.locator("#cards .card").bounding_box()
+            self.assertEqual(view == "details", self.page.is_visible("#cards .from"))
+        self.assertEqual("me/play", self.page.inner_text("#cards .from"))
+        self.assertLess(tall["small"]["width"], tall[""]["width"])
+        self.assertGreater(tall["list"]["width"], 3 * tall[""]["width"])
+        self.assertLess(tall["list"]["height"], tall["small"]["height"])
+        self.page.reload()
+        self.page.wait_for_selector("#cards .from")
+        self.assertEqual([], self.errors)
+
+    def phone(self, agent, code=""):
+        """The page in a phone; what it opens in another browser is written down instead"""
+        self.context.close()
+        self.context = self.browser.new_context(locale="en-US", user_agent=agent, viewport={"width": 390, "height": 800}, has_touch=True)
+        self.context.add_init_script("window.jumps = []; document.addEventListener('DOMContentLoaded', () => { if (window.AppConnection) AppConnection.leave = (u) => jumps.push(u) })" + code)
+        self.page = self.context.new_page()
+        self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.page.goto(HOME)
+        self.page.wait_for_selector("#home:not([hidden])")
+
+    IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) %s Mobile/15E148 Safari/604.1"
+
+    def test_an_iphone_goes_to_bluefy_by_itself_once_it_is_known(self):
+        self.phone(self.IPHONE % "Version/18.5", "; delete Navigator.prototype.bluetooth")
+        self.page.wait_for_selector("#jump:not([hidden])")   # offered, because no page can ask whether it is installed
+        self.assertEqual([], self.page.evaluate("jumps"))
+        self.page.click("#jumpGo")
+        self.page.wait_for_function("jumps.length === 1")
+        address = "bluefy://open?url=" + HOME.replace(":", "%3A").replace("/", "%2F")
+        self.assertEqual(address, self.page.evaluate("jumps[0]"))
+        self.page.evaluate("Object.defineProperty(document, 'hidden', { value: true }); document.dispatchEvent(new Event('visibilitychange'))")   # it did open
+        self.page.reload()
+        self.page.wait_for_selector("#home:not([hidden])")
+        self.page.wait_for_timeout(500)
+        self.assertEqual([], self.page.evaluate("jumps"))   # once in a visit: whoever comes back is not sent away
+        self.page.evaluate("sessionStorage.clear()")
+        self.page.reload()
+        self.page.wait_for_function("jumps.length === 1")
+        self.assertEqual(address, self.page.evaluate("jumps[0]"))
+        self.page.evaluate("sessionStorage.clear()")
+        self.page.click("#prefsGo")
+        self.page.select_option("#browser", "here")
+        self.page.reload()
+        self.page.wait_for_selector("#home:not([hidden])")
+        self.page.wait_for_timeout(500)
+        self.assertEqual([[], False], [self.page.evaluate("jumps"), self.page.is_visible("#jump")])
+        self.assertEqual([], self.errors)
+
+    def test_who_does_not_want_bluefy_is_not_asked_again(self):
+        self.phone(self.IPHONE % "Version/18.5", "; delete Navigator.prototype.bluetooth")
+        self.page.click("#jumpNo")
+        self.page.evaluate("sessionStorage.clear()")
+        self.page.reload()
+        self.page.wait_for_selector("#home:not([hidden])")
+        self.page.wait_for_timeout(500)
+        self.assertFalse(self.page.is_visible("#jump"))
+
+    def test_bluefy_itself_stays_and_an_app_goes_along(self):
+        self.phone(self.IPHONE % "Bluefy/3.5")
+        self.page.wait_for_timeout(500)
+        self.assertEqual([[], False, "bluefy"], [self.page.evaluate("jumps"), self.page.is_visible("#jump"), self.page.evaluate("AppConnection.browsers.here")])
+        self.connect()
+        self.page.wait_for_url("**/app/*/index.html")
+        one = self.page.url.split("/app/")[-1].split("/")[0]
+        self.page.goto(HOME)
+        self.page.wait_for_selector("#cards .card")
+        self.page.click("#prefsGo")
+        self.page.select_option("#browser", "firefox")
+        self.page.wait_for_function("jumps.length === 1")
+        self.assertTrue(self.page.evaluate("jumps[0]").startswith("firefox://open-url?url=http"))
+        self.page.evaluate("sessionStorage.clear()")
+        self.page.goto(HOME + "?app=" + one)
+        self.page.wait_for_function("window.jumps && jumps.length === 1")
+        code = self.page.evaluate("decodeURIComponent(jumps[0].split('url=')[1]).split('#')[1]")
+        self.assertEqual("me/play", self.page.evaluate("(c) => Core.decode(c).repo", code))
+
+    def test_an_android_browser_is_chosen_and_no_key_goes_before_the_hash(self):
+        self.phone("Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36")
+        self.assertFalse(self.page.is_visible("#jump"))
+        self.page.click("#prefsGo")
+        self.page.select_option("#browser", "firefox")
+        self.page.wait_for_function("jumps.length === 1")
+        self.assertRegex(self.page.evaluate("jumps[0]"), "^intent://.*#Intent;scheme=http;package=org.mozilla.firefox;S.browser_fallback_url=.*;end$")
+        self.assertNotIn("app1.", self.page.evaluate("AppConnection.browsers.link('firefox', 'https://x.y/app/#app1.secret')"))
+        self.assertEqual([], self.errors)
+
     def test_the_source_of_a_page_has_its_tab_when_asked_for(self):
         self.connect("https://github.com/me/play/blob/main/docs/read.md")
         self.page.wait_for_selector(".md h1")
@@ -399,6 +496,13 @@ class App(unittest.TestCase):
             self.assertEqual([HOME, True], [self.page.url, self.page.is_visible("#home")])
             self.page.click("#cards .card")
         self.assertEqual([], self.errors)
+
+    def test_a_menu_of_a_page_may_begin_with_all_the_apps(self):
+        self.connect()
+        self.page.wait_for_url("**/app/*/index.html")
+        self.page.evaluate("(src) => { document.body.insertAdjacentHTML('beforeend', '<ul><li data-apps hidden><a href=\"#\">All</a></li></ul>'); const s = document.createElement('script'); s.src = src; document.body.append(s) }", HOME + "keys.js")
+        self.page.click("[data-apps] a")
+        self.page.wait_for_selector("#cards .card")
 
     def test_settings_opened_at_once_get_the_version_too(self):
         self.page.click("#prefsGo")

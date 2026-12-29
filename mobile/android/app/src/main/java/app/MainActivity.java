@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private Runnable granted, refused;
     private Bluetooth bluetooth;
+    private Sensors sensors;
     private View whole;
     private WebChromeClient.CustomViewCallback leave;
     private FrameLayout room;
@@ -60,6 +61,7 @@ public class MainActivity extends Activity {
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageStarted(WebView v, String url, Bitmap icon) { if (sensors != null) sensors.stop(); }   // they were for the page before
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String to = r.getUrl().toString(), s = r.getUrl().getScheme();
                 if (to.startsWith(HOME)) return false;
@@ -138,6 +140,22 @@ public class MainActivity extends Activity {
                 } catch (JSONException e) { /* not from pad.js */ }
             });
         }
+        /** All the sensors, for the page that is open: it gets them in window.__sensors. */
+        @JavascriptInterface public void sensors(boolean on) {
+            runOnUiThread(() -> {
+                if (!on) { if (sensors != null) sensors.stop(); return; }
+                if (sensors == null) sensors = new Sensors(MainActivity.this, l -> web.evaluateJavascript("window.__sensors && window.__sensors(" + l + ")", null));
+                ask(HOME, 5, new ArrayList<>(), () -> {
+                    sensors.start();
+                    List<String> lack = sensors.lack();   // the pulse and the steps; without them the others go on
+                    if (lack.isEmpty() || granted != null) return;
+                    granted = refused = sensors::start;
+                    requestPermissions(lack.toArray(new String[0]), DEVICES);
+                }, () -> { /* the page goes on without them */ });
+            });
+        }
+        @JavascriptInterface public String infrared() { return Sensors.infrared(MainActivity.this); }
+        @JavascriptInterface public boolean flash() { return Sensors.flash(MainActivity.this); }
         @JavascriptInterface public String version() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return "0"; }
         }
@@ -153,12 +171,12 @@ public class MainActivity extends Activity {
     }
 
     private static final String[][] WORDS = {
-        { "en", "%s wants to use %s", "the camera", "the microphone", "your position", "the camera and the microphone", "Bluetooth" },
-        { "es", "%s quiere usar %s", "la cámara", "el micrófono", "tu posición", "la cámara y el micrófono", "Bluetooth" },
-        { "de", "%s möchte %s verwenden", "die Kamera", "das Mikrofon", "deinen Standort", "Kamera und Mikrofon", "Bluetooth" },
-        { "it", "%s vuole usare %s", "la fotocamera", "il microfono", "la tua posizione", "fotocamera e microfono", "Bluetooth" },
-        { "pt", "%s quer usar %s", "a câmera", "o microfone", "a sua posição", "a câmera e o microfone", "Bluetooth" },
-        { "fr", "%s veut utiliser %s", "l'appareil photo", "le micro", "votre position", "l'appareil photo et le micro", "Bluetooth" } };
+        { "en", "%s wants to use %s", "the camera", "the microphone", "your position", "the camera and the microphone", "Bluetooth", "all the sensors" },
+        { "es", "%s quiere usar %s", "la cámara", "el micrófono", "tu posición", "la cámara y el micrófono", "Bluetooth", "todos los sensores" },
+        { "de", "%s möchte %s verwenden", "die Kamera", "das Mikrofon", "deinen Standort", "Kamera und Mikrofon", "Bluetooth", "alle Sensoren" },
+        { "it", "%s vuole usare %s", "la fotocamera", "il microfono", "la tua posizione", "fotocamera e microfono", "Bluetooth", "tutti i sensori" },
+        { "pt", "%s quer usar %s", "a câmera", "o microfone", "a sua posição", "a câmera e o microfone", "Bluetooth", "todos os sensores" },
+        { "fr", "%s veut utiliser %s", "l'appareil photo", "le micro", "votre position", "l'appareil photo et le micro", "Bluetooth", "tous les capteurs" } };
 
     /** All the apps share one address, so the system would let every one in after the first: here each is asked about by its name. */
     private void ask(String origin, int what, List<String> need, Runnable ok, Runnable no) {
@@ -195,6 +213,8 @@ public class MainActivity extends Activity {
         chosen = null;
     }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
-    @Override protected void onDestroy() { if (bluetooth != null) bluetooth.close(); super.onDestroy(); }
+    @Override protected void onPause() { if (sensors != null) sensors.sleep(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (sensors != null) sensors.wake(); }
+    @Override protected void onDestroy() { if (sensors != null) sensors.stop(); if (bluetooth != null) bluetooth.close(); super.onDestroy(); }
     @Override public void onBackPressed() { if (whole != null) { leave.onCustomViewHidden(); return; } if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
 }
