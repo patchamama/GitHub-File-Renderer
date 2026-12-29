@@ -6,6 +6,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -80,5 +82,23 @@ func TestArchiveFollowsToAnotherHostWithoutTheTokenAndDropsBadPaths(t *testing.T
 	files, err := c.Archive(context.Background(), "a/b", "main", func(p string) bool { return p != "other.txt" }, nil)
 	if err != nil || len(files) != 1 || string(files["site/index.html"]) != "ok" {
 		t.Fatal(files, err)
+	}
+}
+
+func TestTheCommandLineSaysWhoseItIsWithoutItsKey(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GH_CONFIG_DIR", dir)
+	t.Setenv("GITHUB_TOKEN", "")
+	t.Setenv("GH_TOKEN", "")
+	t.Setenv("PATH", dir)
+	for text, want := range map[string]string{
+		"github.com:\n    users:\n        someone:\n            oauth_token: secret\n    oauth_token: secret\n    git_protocol: https\n    user: someone\n": "someone",
+		"github.com:\n    oauth_token: secret\n": "GitHub CLI",
+		"other.example:\n    user: another\n":    "GitHub CLI",
+	} {
+		os.WriteFile(filepath.Join(dir, "hosts.yml"), []byte(text), 0o600)
+		if got := HostUsers(context.Background()); len(got) != 1 || got[0] != want {
+			t.Error(got, "and not", want)
+		}
 	}
 }

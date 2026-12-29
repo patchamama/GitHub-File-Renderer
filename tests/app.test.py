@@ -51,7 +51,7 @@ class Hub(http.server.BaseHTTPRequestHandler):
         if path == "/user":
             return self.answer(200, b'{"login":"me"}')
         if path == "/user/repos":
-            return self.answer(200, b'[{"full_name":"me/play","private":true,"description":"A game","default_branch":"main"},{"full_name":"me/other","default_branch":"main"}]')
+            return self.answer(200, b'[{"full_name":"me/play","private":true,"description":"A game","default_branch":"main"},{"full_name":"me/shelf","private":true,"default_branch":"trunk"},{"full_name":"me/other","default_branch":"main"}]')
         if path == "/search/repositories":
             return self.answer(200, b'{"items":[{"full_name":"you/found","default_branch":"main"}]}')
         if path.startswith("/repos/me/play/git/trees/"):
@@ -62,6 +62,9 @@ class Hub(http.server.BaseHTTPRequestHandler):
             return self.answer(200, b'{"build_type":"legacy","source":{"branch":"main","path":"/site"}}')
         if path.startswith("/repos/me/play/commits/"):
             return self.answer(200, commit[0].encode()) if commit[0] else self.answer(403)
+        if path.startswith("/repos/me/shelf/contents/"):
+            at = path.removeprefix("/repos/me/shelf/contents/")
+            return self.answer(200, b'[{"name":"one.epub","type":"file","size":3}]') if at == "books/epub" else self.answer(200, b"PK!") if at == "books/epub/one.epub" else self.answer(404)
         body = FILES.get(path.removeprefix("/repos/me/play/contents/"))
         return self.answer(404) if body is None else self.answer(200, body, ETag='"%d"' % hash(body))
 
@@ -455,6 +458,38 @@ class App(unittest.TestCase):
         self.page.goto(HOME)
         self.page.wait_for_selector("#cards .card >> nth=1")
         self.assertIn("Calibre Chess Viewer", self.page.inner_text("#cards"))
+
+    def test_an_account_is_offered_its_own_repositories_and_lends_a_folder_without_its_key(self):
+        reader = """<title>Reader</title><h1>-</h1><script>
+          const ask = (path, list) => new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = (e) => ok(e.data); parent.postMessage({ app: 'library', path, list }, '*', [c.port2]) })
+          ;(async () => { const l = await ask('epub', true), f = await ask('epub/one.epub'), out = await ask('../secret'), none = await ask('nothing')
+            document.querySelector('h1').textContent = JSON.stringify([l.list, new TextDecoder().decode(f.file), out.code, none.code]) })()</script>"""
+        self.context.route("https://patchamama.github.io/**", lambda r: r.fulfill(status=200, headers={"Access-Control-Allow-Origin": "*"}, content_type="text/html", body=reader))
+        own = "var OWN = { me: [{ repo: 'shelf', lends: 'books', title: 'Reader', note: 'recBooks', address: RECS[0].address }, { repo: 'play', path: 'site', title: 'Mine', note: 'recOwn' }, { repo: 'not-yet', title: 'Later', note: 'recOwn' }] }, NOT = {"
+        self.context.route("**/connect.js", lambda r: r.fulfill(content_type="text/javascript", body=(APP / "connect.js").read_text().replace("var OWN = {", own)))
+        self.context.route("**/sw.js", lambda r: r.fulfill(content_type="text/javascript", body="// keeps nothing"))
+        self.page.evaluate("navigator.serviceWorker.getRegistrations().then((l) => Promise.all(l.map((r) => r.unregister()))).then(() => caches.keys()).then((l) => Promise.all(l.map((k) => caches.delete(k))))")
+        self.page.goto(HOME)
+        self.page.evaluate("Core.sign('good')")
+        self.page.goto(HOME)
+        self.page.wait_for_function("document.querySelector('#mineText').textContent === 'me'")
+        self.page.click("#recsGo")
+        self.page.wait_for_selector("#recList .card")
+        names = self.page.locator("#recList .card span").all_inner_texts()
+        self.assertEqual(["Reader", "Mine"], names[:2])
+        self.assertNotIn("Later", names)
+        self.assertNotIn("Calibre Chess Viewer", names)   # once, with the books
+        self.page.click("#recList .card >> nth=0")
+        self.page.wait_for_url("**/frame.html?app=*")
+        h = self.page.frame_locator("iframe").locator("h1:has-text('one.epub')")
+        self.assertEqual([{"repo": "me/shelf", "files": [{"path": "one.epub", "dir": False, "size": 3}]}, "PK!", 400, 404], json.loads(h.inner_text()))
+        self.assertNotIn("good", self.page.evaluate("Core.apps().then((l) => JSON.stringify(l))"))
+        self.page.goto(HOME)
+        self.page.wait_for_selector("#cards .card")
+        self.page.wait_for_function("document.querySelector('#mineText').textContent === 'me'")
+        self.page.click("#recsGo")
+        self.page.wait_for_selector("#recList .card")
+        self.assertEqual("Mine", self.page.locator("#recList .card span").first.inner_text())
 
     def test_what_is_among_the_apps_is_not_offered_again(self):
         self.page.wait_for_selector("#exBox")

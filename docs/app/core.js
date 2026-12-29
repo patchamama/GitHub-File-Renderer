@@ -36,6 +36,7 @@
     if (p[2] === 'tree' || p[2] === 'blob') { c.ref = p[3] || ''; c.path = p.slice(4).join('/'); }
     return check(c);
   }
+  var LENDS = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}\/[^\\]+$/;
   function check(c) {
     if (c.site) { var u; try { u = new URL(c.site); } catch (e) { throw wrong(400); } if (u.protocol !== 'https:' || u.username || u.hostname.indexOf('.') < 0) throw wrong(400); return { site: u.href, repo: '', ref: '', path: '', token: '' }; }
     if (!/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(c.repo) || /\/\.{1,2}$/.test(c.repo) || !/^[A-Za-z0-9._/-]{0,200}$/.test(c.ref || '') || /(^|\/)\.\.(\/|$)/.test(c.path || '')) throw wrong(400);
@@ -86,7 +87,7 @@
       var word = String(what.code || '').trim();
       c = /^app1\./.test(word) ? decode(word) : address(what.address || word);
       if (what.token) c.token = String(what.token).trim();
-      if (c.site) return null;
+      if (c.site) { if (what.lends && what.account) { if (!LENDS.test(what.lends) || /(^|\/)\.\.?(\/|$)/.test(what.lends)) throw wrong(400); c.lends = what.lends; c.account = what.account; } return null; }
       return !c.token && what.account ? accounts().then(function (l) { l.forEach(function (a) { if (a.login === what.account) { c.token = a.token; c.account = a.login; } }); }) : null;
     }).then(function () {
       if (c.site) return null;
@@ -111,6 +112,14 @@
   function sign(token) { var c = { token: String(token).trim() }; return ask(c, API + '/user', 'application/vnd.github+json').then(function (r) { return r.json(); }).then(function (u) { return accounts().then(function (l) { l = l.filter(function (a) { return a.login !== u.login; }); l.push({ login: u.login, token: c.token }); return set('accounts', l); }); }); }
   function signOut(login) { return accounts().then(function (l) { return set('accounts', l.filter(function (a) { return a.login !== login; })); }); }
   function as(login, url) { return accounts().then(function (l) { return ask(l.filter(function (a) { return a.login === login; })[0] || {}, API + url, 'application/vnd.github+json'); }).then(function (r) { return r.json(); }); }
+  /** What a website may read of an account: only the folder it was lent. frame.html asks for it, and the key stays here */
+  function lend(c, path, list) {
+    var p = c.lends.split('/'), repo = p[0] + '/' + p[1]; if (/(^|\/)\.\.?(\/|$)|^\/|\\/.test(path)) return Promise.reject(wrong(400));
+    return accounts().then(function (l) {
+      var a = l.filter(function (x) { return x.login === c.account; })[0]; if (!a) throw wrong(401);
+      return ask(a, API + '/repos/' + repo + '/contents/' + escape(p.slice(2).concat(path || []).join('/')), list ? 'application/vnd.github+json' : 'application/vnd.github.raw+json');
+    }).then(function (r) { return !list ? r : r.json().then(function (d) { return new Response(JSON.stringify({ repo: repo, files: d.map(function (e) { return { path: e.name, dir: e.type === 'dir', size: e.size }; }) })); }); });
+  }
   function repos(q) {
     if (q.all) return (/^[\w-]+\/[\w.-]+$/.test(q.q) ? as(q.account, '/repos/' + q.q).then(function (r) { return [r]; }) : Promise.reject()).catch(function () { return as(q.account, '/search/repositories?per_page=50&q=' + encodeURIComponent(q.q.replace('/', ' ') + ' in:name')).then(function (d) { return d.items; }); });
     var all = []; return (function next(n) { return as(q.account, '/user/repos?per_page=100&sort=pushed&page=' + n).then(function (l) { all = all.concat(l); return l.length === 100 && n < 10 ? next(n + 1) : all; }); })(1);
@@ -237,5 +246,5 @@
   function step() { var n = 0; return running || keep(null, function () { n++; }, function () { return n >= 2; }); }
   return { conn: c, file: file, groups: groups, keep: keep, drop: drop, step: step, forget: forget };
   }
-  root.Core = { memo: function (k, v) { return v === undefined ? get(k) : set(k, v); }, accounts: accounts, sign: sign, signOut: signOut, repos: repos, tree: look, open: open, apps: apps, app: app, encode: encode, decode: decode, address: address, kind: kind, wrong: wrong };
+  root.Core = { memo: function (k, v) { return v === undefined ? get(k) : set(k, v); }, accounts: accounts, sign: sign, signOut: signOut, lend: lend, repos: repos, tree: look, open: open, apps: apps, app: app, encode: encode, decode: decode, address: address, kind: kind, wrong: wrong };
 })(self);

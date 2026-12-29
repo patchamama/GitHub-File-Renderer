@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -83,4 +84,32 @@ func icon(ctx context.Context, base *url.URL, at string) ([]byte, string) {
 		return nil, ""
 	}
 	return b, Kind(path.Base(u.Path), b)
+}
+
+// lend reads for a website a file, or the names of a folder, of the only folder it was lent. The page asks its frame and the
+// frame asks here: the key of the account, which may open much more, stays in the program.
+func (s *Server) lend(w http.ResponseWriter, r *http.Request, t connect.To) {
+	p, at := strings.SplitN(t.Lends, "/", 3), r.URL.Query().Get("path")
+	if at != "" && !filepath.IsLocal(filepath.FromSlash(at)) || strings.Contains(at, "\\") {
+		reply(w, nil, &github.Error{Code: 400, Text: "outside of what was lent"})
+		return
+	}
+	key, err := s.Hub.token(r.Context(), t.Account)
+	if err != nil {
+		reply(w, nil, err)
+		return
+	}
+	c, repo, whole := &github.Client{Token: key}, p[0]+"/"+p[1], path.Join(p[2], at)
+	if r.URL.Query().Has("list") {
+		files, err := c.List(r.Context(), repo, whole)
+		reply(w, map[string]any{"repo": repo, "files": files}, err)
+		return
+	}
+	b, err := c.File(r.Context(), repo, "HEAD", whole)
+	if err != nil {
+		reply(w, nil, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Write(b)
 }

@@ -288,8 +288,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Apps  int    `json:"apps"`
 			One   bool   `json:"single"`
 			Site  string `json:"site"`
+			Lends bool   `json:"lends"`
 			Title string `json:"title"`
-		}{s.Hub.Settings(), len(s.Hub.Cards()), s.Hub.Single != "" || s.Hub.Preset.Repo != "", s.now.to.Site, s.App.Title}, nil)
+		}{s.Hub.Settings(), len(s.Hub.Cards()), s.Hub.Single != "" || s.Hub.Preset.Repo != "", s.now.to.Site, s.now.to.Lends != "", s.App.Title}, nil)
+	case p == "/__app/api/library" && s.Hub != nil && s.now.to.Lends != "":
+		s.lend(w, r, s.now.to)
 	case p == "/__app/api/app":
 		a := s.App
 		public := map[string]any{"title": a.Title, "entry": a.Entry, "browse": a.Browse, "lang": a.Lang, "expires": a.Expires, "generator": s.Extra != nil}

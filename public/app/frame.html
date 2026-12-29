@@ -13,6 +13,13 @@
   const id = new URLSearchParams(location.search).get('app')
   ;(id ? Core.app(id).then((a) => a.conn) : fetch('/__app/api/look').then((r) => r.json())).then((c) => {
     const f = document.createElement('iframe'); f.src = c.site; f.title = document.title = c.title; f.allow = 'autoplay; fullscreen; gamepad; clipboard-read; clipboard-write; screen-wake-lock; camera; microphone; geolocation; accelerometer; gyroscope; magnetometer; bluetooth; usb; serial; hid; midi; display-capture; picture-in-picture'; f.referrerPolicy = 'strict-origin-when-cross-origin'; document.body.prepend(f); f.focus()
+    // A folder of the person's account that this website may read: it asks here for each file, and never gets the key
+    if (c.lends) addEventListener('message', (e) => {
+      const q = e.data, port = e.ports[0]
+      if (e.source !== f.contentWindow || e.origin !== new URL(c.site).origin || !port || !q || q.app !== 'library' || typeof q.path !== 'string') return
+      const asked = id ? Core.lend(c, q.path, !!q.list) : fetch('/__app/api/library?' + new URLSearchParams(q.list ? { path: q.path, list: 1 } : { path: q.path })).then((r) => { if (!r.ok) throw Object.assign(new Error(), { code: r.status }); return r })
+      asked.then((r) => q.list ? r.json().then((d) => port.postMessage({ list: d })) : r.arrayBuffer().then((b) => port.postMessage({ file: b }, [b]))).catch((x) => port.postMessage({ code: x.code || 0 }))
+    })
   })
 </script>
 <script src="keys.js"></script>

@@ -40,8 +40,9 @@ type kid struct {
 type Card struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
-	From  string `json:"from,omitempty"` // to the page: what it opens
-	Icon  string `json:"icon,omitempty"` // type of the picture kept beside the list; to the page: its address
+	From  string `json:"from,omitempty"`  // to the page: what it opens
+	Lends bool   `json:"lends,omitempty"` // to the page: it may read a folder of the account
+	Icon  string `json:"icon,omitempty"`  // type of the picture kept beside the list; to the page: its address
 }
 
 // collection says whether this window shows the cards.
@@ -243,6 +244,7 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		list := h.Cards()
 		for i := range list {
 			if t, err := connect.Load(h.name(list[i].ID)); err == nil {
+				list[i].Lends = t.Lends != ""
 				if list[i].From = t.Site; t.Site == "" {
 					list[i].From = t.Repo + "|" + t.Ref + "|" + t.Path
 				}
@@ -324,8 +326,8 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (h *Hub) open(w http.ResponseWriter, r *http.Request, id string) {
 	var in struct {
-		Code, Address, Token, Account, Local, Title string
-		Host, Backend, Keep, Deploy, Single         bool
+		Code, Address, Token, Account, Local, Title, Lends string
+		Host, Backend, Keep, Deploy, Single                bool
 	}
 	if r.Method != "POST" || json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in) != nil {
 		http.Error(w, "not from the app", http.StatusForbidden)
@@ -373,6 +375,9 @@ func (h *Hub) open(w http.ResponseWriter, r *http.Request, id string) {
 		}
 		if t, err = connect.Address(in.Address); err == nil {
 			t.Token, t.Host, t.Deploy, t.Account = strings.TrimSpace(in.Token), in.Host, in.Deploy, in.Account
+			if t.Site != "" {
+				t.Lends = in.Lends
+			}
 		}
 	}
 	if err != nil {

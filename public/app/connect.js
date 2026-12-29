@@ -15,6 +15,12 @@
     { title: 'Tetris', note: 'recKeys', address: 'jakesgordon/javascript-tetris/tree/master', letter: '▟', hue: 285 },
     { title: 'Racer', note: 'recKeys', address: 'jakesgordon/javascript-racer/blob/master/v4.final.html', letter: '⚑', hue: 5 },
     { title: 'PICO-8', note: 'recPico', address: 'https://www.lexaloffle.com/bbs/?cat=7', letter: '8', hue: 330 }];
+  /** What an account is offered of its own: only the repositories it has. The viewer may read the folder of the books, not the key */
+  var OWN = { patchamama: [
+    { repo: 'chessreader-resources', lends: 'books', title: 'Calibre Chess Viewer', note: 'recBooks', address: RECS[0].address, letter: '♞', hue: 150 },
+    { repo: 'calibre-library', title: 'Calibre Library', note: 'recOwn', letter: '▤', hue: 35 },
+    { repo: 'fritz_und_fertig_chess_ajedrez', title: 'Fritz & Fertig', note: 'recOwn', letter: '♚', hue: 5 },
+    { repo: 'taekwondo-learn-path', path: 'app', title: 'Taekwondo & Hapkido', note: 'recOwn', letter: '道', hue: 215 }] };
   var LANGS = { en: 'English', es: 'Español', de: 'Deutsch', it: 'Italiano', pt: 'Português', fr: 'Français' };
   var SKIN = { win95: 'Windows 95', win2000: 'Windows 2000', macosx: 'Mac OS X', ios: 'iOS', android: 'Android' }, LOOKS = { minimal: '#3455eb', custom: 'linear-gradient(90deg,#e11d48,#f59e0b,#10b981,#3b82f6)', ios: 'linear-gradient(#5ac8fa,#007aff)', android: '#d0bcff', macosx: 'linear-gradient(#cfe4ff,#2f7ce0)', win95: '#008080', win2000: 'linear-gradient(90deg,#0a246a,#a6caf0)', sketch: '#fbf8ef' };
   var $ = function (id) { return document.getElementById(id); }, all$ = function (q) { return [].slice.call(document.querySelectorAll(q)); }, t;
@@ -80,8 +86,19 @@
     return li;
   }
   /** What is already among the apps is not offered again */
-  function from(a) { a = String(a).replace(/^https:\/\/github\.com\//, ''); var m = /^([^/]+\/[^/]+)\/(?:tree|blob)\/([^/]+)\/?(.*)$/.exec(a); return (m && !/^https:/.test(a) ? [m[1], m[2], m[3]].join('|') : a).toLowerCase(); }
-  function fresh(all) { var had = list.map(function (a) { return String(a.from || '').toLowerCase(); }); return all.filter(function (x) { return had.indexOf(from(x.address)) < 0; }); }
+  function from(a) { a = String(a).replace(/^https:\/\/github\.com\//, ''); var m = /^([^/]+\/[^/]+)\/(?:tree|blob)\/([^/]+)\/?(.*)$/.exec(a); return (m && !/^https:/.test(a) ? [m[1], m[2], m[3]].join('|') : a).replace(/\/+$/, '').toLowerCase(); }
+  function fresh(all) { var had = list.map(function (a) { return String(a.from || '').replace(/\/+$/, '').toLowerCase(); }); return all.filter(function (x) { var i = had.indexOf(from(x.address)); return i < 0 || (x.lends && !list[i].lends); }); }
+  /** The account of the person that has recommendations of its own, signed in here or only known by the computer */
+  function owner() { return seen.accounts.map(function (a) { return a.login; }).concat(seen.found || []).filter(function (l) { return OWN[l.toLowerCase()]; })[0] || ''; }
+  function recommended() {
+    var who = owner(); if (!who) return Promise.resolve(RECS);
+    return (seen.accounts.some(function (a) { return a.login === who; }) ? Promise.resolve() : host.accounts({ system: true }).then(function (a) { seen = a; })).then(function () { return host.repos({ account: who }); }).then(function (d) {
+      var own = []; OWN[who.toLowerCase()].forEach(function (x) { d.repos.forEach(function (r) {
+        if (r.full_name.toLowerCase() === (who + '/' + x.repo).toLowerCase()) own.push(Object.assign({}, x, { account: who, address: x.address || r.full_name + '/tree/' + r.default_branch + (x.path ? '/' + x.path : ''), lends: x.lends && r.full_name + '/' + x.lends }));
+      }); });
+      return own.concat(RECS.filter(function (x) { return !own.some(function (o) { return o.address === x.address; }); }));
+    }).catch(function () { return RECS; });
+  }
   function cards() {
     direct = false;
     id = ''; settings = false; without = false; history.replaceState(null, '', location.pathname);
@@ -90,12 +107,13 @@
       $('mineBox').hidden = !list.length; $('cards').replaceChildren.apply($('cards'), list.map(function (a) { return card(a.title, a.icon, '', undefined, function () { go(a.id, false); }, function () { go(a.id, true); }); }));
       var left = fresh(EXAMPLES); $('exBox').hidden = !!prefs.hide || !!d.preset || !left.length; $('examples').replaceChildren.apply($('examples'), left.map(function (x) { return card(t[x.name], x.icon, x.letter, x.hue, function () { add({ address: x.address }); }); }));
       $('recsGo').hidden = !!d.preset || !fresh(RECS).length; $('ways').hidden = false; $('foot').textContent = about.version ? called() : ''; $('mineWay').hidden = !!d.preset; $('localWay').hidden = !host.pick || !!d.preset; $('mineText').textContent = t.mineText;
-      if (!d.preset) host.accounts().then(function (a) { var f = (a.found || []).join(', '); $('mineText').textContent = a.accounts.length ? a.accounts.map(function (x) { return x.login; }).join(', ') : f ? t.found.replace('{0}', f) : t.mineText; seen = a; }).catch(function () { /* later */ });
+      if (!d.preset) host.accounts().then(function (a) { var f = (a.found || []).join(', '); $('mineText').textContent = a.accounts.length ? a.accounts.map(function (x) { return x.login; }).join(', ') : f ? t.found.replace('{0}', f) : t.mineText; seen = a; if (owner()) $('recsGo').hidden = false; }).catch(function () { /* later */ });
       if (d.preset && !list.length) ask();
     }).catch(function (e) { show('home'); put({ mineText: why(e) }); });
   }
   $('recsGo').addEventListener('click', function () {
-    $('recList').replaceChildren.apply($('recList'), fresh(RECS).map(function (x) { return card(x.title, '', x.letter, x.hue, function () { add({ address: x.address, title: x.title }); }, null, t[x.note]); })); show('recs');
+    show('wait'); put({ waitTitle: t.recs, waitText: '' });
+    recommended().then(function (all) { $('recList').replaceChildren.apply($('recList'), fresh(all).map(function (x) { return card(x.title, '', x.letter, x.hue, function () { add({ address: x.address, title: x.title, account: x.account, lends: x.lends, own: true }); }, null, t[x.note]); })); show('recs'); });
   });
   function go(x, set) { id = x; settings = set; without = false; history.replaceState(null, '', '?app=' + id + (set ? '&settings' : '')); var m = document.querySelector('link[rel=manifest]'); if (m) m.href = 'manifest.webmanifest?app=' + id; return look(); }
   all$('.back').forEach(function (b) { b.addEventListener('click', cards); }); $('logo').addEventListener('click', cards); $('homeGo').addEventListener('click', cards);
@@ -119,7 +137,7 @@
   }
   function add(x) {
     show('wait'); put({ waitTitle: t.wait, waitText: t.waitText }); $('early').hidden = true; document.querySelector('div.wait').hidden = false;
-    return host.open(x).then(function (a) { $('code').value = $('token').value = $('address').value = ''; list = list.length ? list : [a]; return go(a.id, false); }).catch(function (e) { if (x.account) { show('tree'); $('treeState').textContent = why(e); } else ask(x, e); });
+    return host.open(x).then(function (a) { $('code').value = $('token').value = $('address').value = ''; list = list.length ? list : [a]; return go(a.id, false); }).catch(function (e) { if (x.account && !x.own) { show('tree'); $('treeState').textContent = why(e); } else ask(x, e); });
   }
   function ask(x, e) {
     put({ askTitle: info.preset ? t.key : t.address, askLead: info.preset ? t.preset : '' }); $('whereRow').hidden = $('deployRow').hidden = !!info.preset; $('fail').textContent = e ? why(e) : ''; if (x && x.address) $('address').value = x.address; if (x && x.code) $('address').value = plain(x.code); show('ask'); (info.preset || (e && (e.code === 404 || e.code === 401)) ? $('token') : $('address')).focus();

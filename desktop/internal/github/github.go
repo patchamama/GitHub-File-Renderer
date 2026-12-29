@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -203,6 +204,22 @@ func (c *Client) Repo(ctx context.Context, name string) (Repo, error) {
 	}
 	var r Repo
 	return r, c.json(ctx, API+"/repos/"+escape(name), &r)
+}
+
+// List names the files of a folder, with their sizes.
+func (c *Client) List(ctx context.Context, repo, folder string) ([]Entry, error) {
+	var some []struct {
+		Name, Type string
+		Size       int64
+	}
+	if err := c.json(ctx, API+"/repos/"+escape(repo)+"/contents/"+escape(folder), &some); err != nil {
+		return nil, err
+	}
+	out := []Entry{}
+	for _, e := range some {
+		out = append(out, Entry{Path: e.Name, Dir: e.Type == "dir", Size: e.Size})
+	}
+	return out, nil
 }
 
 // Pages tells which branch and folder a repository publishes; empty when a workflow does it.
@@ -407,6 +424,8 @@ func HostTokens(ctx context.Context, asking bool) []string {
 	return out
 }
 
+var cliUser = regexp.MustCompile(`(?m)^github\.com:\s*\n(?:[ \t]+.*\n)*?[ \t]+user:[ \t]*["']?([A-Za-z0-9-]{1,39})\b`)
+
 // HostUsers names the accounts this computer has, without reading any key.
 func HostUsers(ctx context.Context) []string {
 	ctx, stop := context.WithTimeout(ctx, 8*time.Second)
@@ -426,7 +445,10 @@ func HostUsers(ctx context.Context) []string {
 			base = filepath.Join(home, ".config", "gh")
 		}
 	}
-	if s, err := os.Stat(filepath.Join(base, "hosts.yml")); err == nil && s.Size() > 4 {
+	if b, err := os.ReadFile(filepath.Join(base, "hosts.yml")); err == nil && len(b) > 4 {
+		if m := cliUser.FindSubmatch(b); m != nil {
+			return []string{string(m[1])}
+		}
 		return []string{"GitHub CLI"}
 	}
 	return []string{}

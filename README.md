@@ -60,6 +60,8 @@ The programs have no paid certificate. The first time, on Windows choose *More i
 
 A small tab at the right edge opens a menu that begins with *Home*. **Ctrl+N**, or ten touches at the top of the screen, do it always. *Recommendations* has public pages and retro games to begin with.
 
+An account can have recommendations of its own, which only its owner is offered: the list `OWN` in `desktop/web/connect.js` gives the repositories, and only those that exist are shown. The program recognises the account that Git or the GitHub CLI use on the computer. A published website, such as the Calibre Chess Viewer, can be lent one folder of a private repository to read: it asks the program for each file and never gets the key.
+
 The [example website](examples/web) has three games to try it with, in English, Spanish and German: tic-tac-toe, chess against Stockfish and draughts with three sets of rules.
 
 ## Mouse, keyboard and the parts of the device

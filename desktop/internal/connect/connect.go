@@ -25,6 +25,7 @@ type To struct {
 	Account string `json:"account,omitempty"` // no key of its own: that of an account of the person, on this device only
 	Private bool   `json:"private,omitempty"`
 	Site    string `json:"site,omitempty"`    // a website that is already published, in place of a repository
+	Lends   string `json:"lends,omitempty"`   // owner/name/folder of the account, which the website may read through the program; it never sees the key
 	Local   string `json:"local,omitempty"`   // a folder of this computer in place of a repository
 	Deploy  bool   `json:"-"`                 // find first what the repository has published (GitHub Pages)
 	Backend bool   `json:"backend,omitempty"` // the person allowed the program of this repository to run
@@ -41,6 +42,9 @@ func (t To) Check() error {
 		u, err := url.Parse(t.Site)
 		if err != nil || u.Scheme != "https" || u.User != nil || !strings.Contains(u.Hostname(), ".") {
 			return errors.New("site: expected https://")
+		}
+		if p := strings.SplitN(t.Lends, "/", 3); t.Lends != "" && (t.Account == "" || len(p) != 3 || !name.MatchString(p[0]+"/"+p[1]) || !filepath.IsLocal(filepath.FromSlash(p[2]))) {
+			return errors.New("lends: expected owner/name/folder and its account")
 		}
 		return nil
 	}
@@ -89,7 +93,7 @@ const prefix = "app1."
 
 // Code puts everything in one word that can be sent to somebody: whoever has it can read the repository.
 func Code(t To) string {
-	t.Host, t.Backend, t.Account, t.Private = false, false, "", false
+	t.Host, t.Backend, t.Account, t.Private, t.Lends = false, false, "", false, ""
 	b, _ := json.Marshal(t)
 	return prefix + base64.RawURLEncoding.EncodeToString(b)
 }
@@ -102,7 +106,7 @@ func Decode(s string) (To, error) {
 	if !ok || err != nil || json.Unmarshal(b, &t) != nil {
 		return t, errors.New("code: not a code of an app")
 	}
-	t.Local, t.Host, t.Backend, t.Account, t.Private = "", false, false, "", false // these are decided on the computer where it is used
+	t.Local, t.Host, t.Backend, t.Account, t.Private, t.Lends = "", false, false, "", false, "" // these are decided on the computer where it is used
 	return t, t.Check()
 }
 

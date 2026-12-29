@@ -35,7 +35,7 @@
   }
   window.AppConnection = {
     host: false, web: true,
-    apps: function () { return ready.then(Core.apps).then(function (l) { return { preset: !!made && !all, apps: l.map(function (c) { return { id: c.id, title: c.title, icon: icon(c), from: c.site || [c.repo, c.ref, c.path].join('|') }; }) }; }); },
+    apps: function () { return ready.then(Core.apps).then(function (l) { return { preset: !!made && !all, apps: l.map(function (c) { return { id: c.id, title: c.title, icon: icon(c), from: c.site || [c.repo, c.ref, c.path].join('|'), lends: !!c.lends }; }) }; }); },
     open: function (x) { return Core.open(made && !all && !/^app1\./.test(x.code || '') && !x.address ? { code: made, token: x.token || x.code } : x); },
     state: function (id) { return app(id).then(function (a) { var c = a.conn; return { title: c.title, home: home(c), ready: true, noProgram: c.program, repo: c.repo, ref: c.ref, path: c.path, private: c.private, site: !!c.site }; }); },
     code: function (id) { return app(id).then(function (a) { return { code: Core.encode(free(a.conn)) }; }); },
