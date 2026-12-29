@@ -223,7 +223,7 @@ func (h *Hub) admin(w http.ResponseWriter, r *http.Request, what, id string) boo
 				return true
 			}
 		}
-		reply(w, map[string]any{"prefs": h.Settings(), "browsers": window.List(), "version": self.Version}, nil)
+		reply(w, map[string]any{"prefs": h.Settings(), "browsers": window.List(), "version": self.Version, "date": self.Date}, nil)
 	case "browse": // in the usual browser, where the person has the session of GitHub
 		if !post || !strings.HasPrefix(in.URL, "https://github.com/") {
 			http.Error(w, "only pages of GitHub", http.StatusForbidden)

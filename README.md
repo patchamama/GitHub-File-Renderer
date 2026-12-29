@@ -175,7 +175,7 @@ bash desktop/scripts/release.sh 2.1.0      # its files, in desktop/release/
 | `mobile/` | Android (Java) and iOS (Swift) windows for the web app |
 | `examples/` | The examples above |
 
-A tag `vX.Y.Z` builds and publishes the release for every system.
+Before a release, change the version in `package.json` and run `node scripts/sync-app.mjs`: installed web apps notice it. A tag `vX.Y.Z` builds and publishes the release for every system.
 
 ## License
 

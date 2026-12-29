@@ -28,7 +28,7 @@ import (
 )
 
 // Version is set when the release is built.
-var Version = "0.0.0"
+var Version, Date = "0.0.0", ""
 
 // Releases is where the versions are; a variable for the tests.
 var Releases = "https://api.github.com/repos/patchamama/GitHub-File-Renderer/releases/latest"

@@ -42,13 +42,17 @@
     ['search', 'filter'].forEach(function (k) { var w = k === 'search' ? t.search : t.filter; $(k).placeholder = w; $(k).setAttribute('aria-label', w); }); $('account').setAttribute('aria-label', t.account);
   }
   function options(box, all, now) { box.replaceChildren.apply(box, all.map(function (o) { return el('option', { value: o[0], textContent: o[1], selected: o[0] === (now || '') }); })); }
+  function day(d, time) { try { return new Date(d).toLocaleString(document.documentElement.lang, time ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }); } catch (e) { return ''; } }
+  function called() { return t.version.replace('{0}', about.version) + (about.date ? ' · ' + day(about.date + 'T12:00') : ''); }
+  /** When this version came to this device: the day it was seen here for the first time */
+  function since() { var had = {}; try { had = JSON.parse(localStorage.getItem('since')) || {}; if (had.version !== about.version) { had = { version: about.version, at: Date.now() }; localStorage.setItem('since', JSON.stringify(had)); } } catch (e) { had = { at: Date.now() }; } return day(had.at, true); }
   function set(change) { Object.assign(prefs, change); LOOK.put(prefs); words(); host.prefs(prefs).catch(function () { /* it stays in this browser */ }); preferences(); }
   function preferences() {
     options($('lang'), Object.keys(LANGS).map(function (k) { return [k, LANGS[k]]; }), prefs.lang || 'en'); options($('mode'), [['', t.auto], ['light', t.light], ['dark', t.dark]], prefs.mode); options($('font'), [['', t.fontSans], ['serif', t.fontSerif], ['mono', t.fontMono], ['hand', t.fontHand]], prefs.font);
     $('accent').value = prefs.accent || '#3455eb'; $('radius').value = prefs.radius === undefined ? 16 : prefs.radius; $('own2').hidden = prefs.skin !== 'custom'; $('exShow').hidden = !prefs.hide;
     $('skins').replaceChildren.apply($('skins'), LOOK.skins.map(function (k) { var i = el('i'), b = el('button', { type: 'button', onclick: function () { set({ skin: k }); $('skins').querySelector('[aria-pressed=true]').focus(); } }, i, SKIN[k] || t[k]); i.style.background = LOOKS[k]; b.setAttribute('aria-pressed', String((prefs.skin || 'minimal') === k)); return b; }));
     $('browserRow').hidden = !about.browsers; if (about.browsers) options($('browser'), [['', t.browserAuto + (about.browsers[0] ? ' (' + about.browsers[0].name + ')' : '')]].concat(about.browsers.map(function (b) { return [b.id, b.name]; }), [['system', t.browserTabs]]), prefs.browser);
-    $('version').textContent = about.version ? t.version.replace('{0}', about.version) : ''; $('check').hidden = !host.update; $('checkState').textContent = '';
+    about.version && put({ version: called(), updated: t.updated.replace('{0}', since()) }); $('check').hidden = !host.update; $('checkState').textContent = '';
   }
   ['lang', 'mode', 'font', 'browser', 'accent'].forEach(function (k) { $(k).addEventListener('change', function () { var c = {}; c[k] = this.value; set(c); }); }); $('radius').addEventListener('change', function () { set({ radius: +this.value }); });
   $('prefsGo').addEventListener('click', function () { if (!$('prefs').hidden) return cards(); preferences(); show('prefs'); }); $('exShow').addEventListener('click', function () { set({ hide: false }); }); $('exHide').addEventListener('click', function () { set({ hide: true }); cards(); });
@@ -67,7 +71,7 @@
       list = d.apps; info = d; document.title = t.home; $('brand').textContent = d.title || 'Apps'; show('home');
       $('mineBox').hidden = !list.length; $('cards').replaceChildren.apply($('cards'), list.map(function (a) { return card(a.title, a.icon, '', undefined, function () { go(a.id, false); }, function () { go(a.id, true); }); }));
       $('exBox').hidden = !!prefs.hide || !!d.preset; $('examples').replaceChildren.apply($('examples'), EXAMPLES.map(function (x) { return card(t[x.name], x.icon, x.letter, x.hue, function () { add({ address: x.address }); }); }));
-      $('ways').hidden = false; $('mineWay').hidden = !!d.preset; $('localWay').hidden = !host.pick || !!d.preset; $('mineText').textContent = t.mineText;
+      $('ways').hidden = false; $('foot').textContent = about.version ? called() : ''; $('mineWay').hidden = !!d.preset; $('localWay').hidden = !host.pick || !!d.preset; $('mineText').textContent = t.mineText;
       if (!d.preset) host.accounts().then(function (a) { var f = (a.found || []).join(', '); $('mineText').textContent = a.accounts.length ? a.accounts.map(function (x) { return x.login; }).join(', ') : f ? t.found.replace('{0}', f) : t.mineText; seen = a; }).catch(function () { /* later */ });
       if (d.preset && !list.length) ask();
     }).catch(function (e) { show('home'); put({ mineText: why(e) }); });
@@ -230,7 +234,7 @@
   window.addEventListener('hashchange', function () { if (linked()) location.reload(); });
   window.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'n') { e.preventDefault(); cards(); } });
   words();
-  host.prefs().then(function (d) { about = d; if (d.prefs && (d.prefs.skin || d.prefs.lang || d.prefs.mode || d.prefs.browser || d.prefs.hide)) { prefs = d.prefs; LOOK.put(prefs); } words(); }).catch(function () { /* those of this browser */ }).then(host.apps).then(function (d) {
+  host.prefs().then(function (d) { about = d; if (d.version) { words(); since(); } if (d.prefs && (d.prefs.skin || d.prefs.lang || d.prefs.mode || d.prefs.browser || d.prefs.hide)) { prefs = d.prefs; LOOK.put(prefs); } words(); }).catch(function () { /* those of this browser */ }).then(host.apps).then(function (d) {
     list = d.apps; info = d; var last = 0; try { last = +localStorage.getItem('checked') || 0; } catch (e) { /* private window */ } if (Date.now() - last > 864e5) news(false);
     var known = id && list.some(function (a) { return a.id === id; });
     if (linked() && !known && navigator.standalone && id) return add({ code: linked() });   // the first time from an icon of the home screen of an iPhone

@@ -302,8 +302,10 @@ class App(unittest.TestCase):
 
     def test_a_new_version_is_offered_and_taken(self):
         self.page.wait_for_selector("#home:not([hidden])")
+        self.assertIn("Version ", self.page.inner_text("#foot"))
         self.page.click("#prefsGo")
-        self.assertRegex(self.page.inner_text("#version"), r"Version \d+\.\d+\.\d+")
+        self.assertRegex(self.page.inner_text("#version"), r"Version \d+\.\d+\.\d+ · \w+ \d+, \d{4}")
+        self.assertRegex(self.page.inner_text("#updated"), r"Last update on this device: \w+ \d+, \d{4}")
         self.page.click("#check")
         self.page.wait_for_selector("text=It is the latest version.")
         version[0] = "99.0.0"
@@ -315,7 +317,7 @@ class App(unittest.TestCase):
             self.page.wait_for_function("window.WORDS && WORDS.en.home === 'Renewed apps'")
             self.page.wait_for_selector("#home:not([hidden])")
             self.page.click("#prefsGo")
-            self.assertEqual("Version 99.0.0", self.page.inner_text("#version"))
+            self.assertIn("Version 99.0.0", self.page.inner_text("#version"))
             self.context.set_offline(True)   # and the new one is kept whole
             self.page.reload()
             self.page.wait_for_function("window.WORDS && WORDS.en.home === 'Renewed apps'")

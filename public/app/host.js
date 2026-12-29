@@ -5,7 +5,7 @@
   var HOME = new URL('./', location.href).href, phone = window.Phone, all = new URLSearchParams(location.search).has('all'), made = phone && phone.preset ? phone.preset() : '', apple = navigator.standalone !== undefined && !phone, ready = navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () {
     return navigator.serviceWorker.controller || new Promise(function (ok) { navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true }); setTimeout(ok, 3000); });
   });
-  function version(now) { return fetch('version.json' + (now ? '?new' : ''), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { return now === 'android' ? d.android : d.version; }).catch(function () { if (now) throw Core.wrong(0); return ''; }); }
+  function version(now) { return fetch('version.json' + (now && now !== 'all' ? '?new' : ''), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { return now === 'android' ? d.android : now === 'all' ? d : d.version; }).catch(function () { if (now && now !== 'all') throw Core.wrong(0); return ''; }); }
   function newer(a, b) { a = String(a).split('.'); b = String(b).split('.'); for (var i = 0; i < 3; i++) if ((+a[i] || 0) !== (+b[i] || 0)) return (+a[i] || 0) > (+b[i] || 0); return false; }
   if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', function () { var h = document.getElementById('home'); if (h && !h.hidden) location.reload(); });   // a new version came by itself
   function renew() {   // brings every page of the new version, and begins again with them
@@ -40,7 +40,7 @@
     keep: function (id, ids, tick) { return app(id).then(function (a) { return a.keep(ids, tick).then(function () { return ids ? a.drop() : null; }); }); },
     accounts: function (x) { return (x ? x.forget ? Core.signOut(x.forget) : Core.sign(x.token) : Promise.resolve()).then(Core.accounts).then(function (l) { return { accounts: l.map(function (a) { return { login: a.login }; }) }; }); },
     repos: function (q) { return Core.repos(q).then(function (l) { return { repos: l }; }); }, tree: Core.tree,
-    prefs: function () { return ready.then(function () { return version(false); }).then(function (v) { return { version: v }; }); },
+    prefs: function () { return ready.then(function () { return version('all'); }).then(function (v) { return { version: v.version, date: v.date }; }); },
     browse: function (url) { window.open(url, '_blank', 'noopener'); return Promise.resolve(); },
     alone: function (id) { return app(id).then(function (a) { if (apple) return onHome(a.conn); if (!phone) return { hint: true }; return picture(a.conn).then(function (p) { phone.pin(id, a.conn.title, p); return {}; }); }); }
   };
