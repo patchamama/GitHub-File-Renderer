@@ -127,7 +127,7 @@ func names(list []Account) []Account { // for the page: never the keys
 // readable are the files that can be opened by themselves.
 func readable(p string) bool {
 	e := strings.ToLower(path.Ext(p))
-	return e == ".html" || e == ".htm" || e == ".pdf" || e == ".png" || e == ".jpg" || e == ".jpeg" || e == ".gif" || e == ".webp" || e == ".svg" || isText(p) || isCode(p)
+	return e == ".html" || e == ".htm" || e == ".png" || e == ".jpg" || e == ".jpeg" || e == ".gif" || e == ".webp" || e == ".svg" || isText(p) || isCode(p)
 }
 
 // Prefs are the settings of the person.

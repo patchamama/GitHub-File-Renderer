@@ -1,4 +1,4 @@
-/* A Markdown page as GitHub shows it, or a file of code with its colors: ?file=docs/read.md (in the web app also ?app=ID). Pictures, sounds and links are found from
+/* A Markdown page as GitHub shows it, a file of code with its colors, or a book, a Word document or a PDF: ?file=docs/read.md (in the web app also ?app=ID). Pictures, sounds and links are found from
    the place of the file; a link to another Markdown page opens here, one to HTML opens that page. */
 (function () {
   'use strict';
@@ -94,5 +94,7 @@
   }
   document.getElementById('path').textContent = file; document.getElementById('back').onclick = function () { history.back(); }; document.getElementById('back').hidden = history.length < 2;
   document.getElementById('list').addEventListener('click', function () { document.getElementById('toc').open = false; });
-  fetch(at).then(function (r) { if (!r.ok) throw r; return r.text(); }).then(function (text) { if (!/\.(md|markdown)$/i.test(file)) return code(text); paint(text); return asked.then(function (l) { if (l.source) source(text); }); }).catch(function (e) { page.textContent = e && e.status ? 'Not found: ' + file : 'No connection'; });
+  /** Books, Word and PDF have their own part, papers.js */
+  function papers() { return asked.then(function (l) { return new Promise(function (ok, no) { var s = el('script'); s.src = 'papers.js'; s.onload = ok; s.onerror = no; document.head.append(s); }).then(function () { return window.Papers.show(file, at, page, l.lang); }); }); }
+  (/\.(epub|mobi|azw|azw3|prc|fb2|fbz|fb2\.zip|cbz|htmlz|docx|pdf)$/i.test(file) ? papers() : fetch(at).then(function (r) { if (!r.ok) throw r; return r.text(); }).then(function (text) { if (!/\.(md|markdown)$/i.test(file)) return code(text); paint(text); return asked.then(function (l) { if (l.source) source(text); }); })).catch(function (e) { page.textContent = e && e.status ? 'Not found: ' + file : 'No connection'; });
 })();

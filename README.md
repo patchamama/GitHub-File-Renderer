@@ -25,12 +25,14 @@ Scan a QR code, and it opens with its own name and icon. After the first time it
 ## What it does
 
 - 🚀 **Starts with something to open.** Two examples, your own repositories, a QR code, an address, or a page of your computer.
-- 🔎 **Browses your repositories.** With the account that Git or the GitHub CLI already use on the computer, or with a key. Search by name, also in all of GitHub, and pick any HTML or Markdown page, a file of code, a PDF or a picture.
+- 🔎 **Browses your repositories.** With the account that Git or the GitHub CLI already use on the computer, or with a key. Search by name, also in all of GitHub, and pick any HTML or Markdown page, a file of code, a book, a Word document, a PDF or a picture.
 - 📷 **Opens with a QR code.** It holds the address of the repository and a read-only key.
 - 📦 **Turns an app into its own program.** A copy that opens only that app, ready to give away. On phones, its own icon.
 - 🖱 **Pages for mouse and keyboard, on a phone.** It notices them and offers a simulated mouse and keys. Camera, GPS, sensors and Bluetooth are there for the apps that ask.
 - ✈️ **Works offline.** The first visit keeps what the app needs. New versions arrive when there is a network.
 - 🎨 **Shows code with its colors.** `.py`, `.js`, `.css`, `.xml`, `.json` and some fifty more, with numbered lines, and `.csv` as a table.
+- 📚 **Opens e-books.** EPUB, MOBI, AZW3, FB2 and CBZ without DRM, in [Calibre Chess Viewer](https://github.com/patchamama/calibre-chess-viewer), the reader of calibre. The book goes from this page to that one inside the browser, and stays on its shelf there. It needs a network to start.
+- 📄 **Shows Word (`.docx`) and PDF.** A PDF opens in the reader of the browser or, where there is none, as on Android, in one of its own.
 - 📝 **Reads Markdown as GitHub does, and more.** Contents, alerts, task lists, colored code, a tab with the source, Mermaid diagrams, videos and questions that can be answered. The [manual](examples/markdown/README.md) shows it all ([español](examples/markdown/README.es.md), [Deutsch](examples/markdown/README.de.md)).
 - 🗂 **Serves any page properly.** An internal server instead of `file://`, so scripts, styles and data load. Python backends too, on computers.
 - 🎨 **Eight looks** (minimalist, iOS, Android, Mac OS X, Windows 95, Windows 2000, sketch, your own), light and dark, in six languages. The apps as large or small icons, or as a list.

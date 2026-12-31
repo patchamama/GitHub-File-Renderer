@@ -55,7 +55,7 @@ type Server struct {
 }
 
 func init() { // Windows takes these from the registry, where other programs change them
-	for ext, kind := range map[string]string{".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".webp": "image/webp", ".ogg": "audio/ogg", ".mp3": "audio/mpeg", ".aac": "audio/aac", ".mp4": "video/mp4", ".webm": "video/webm", ".pdf": "application/pdf", ".webmanifest": "application/manifest+json", ".md": "text/markdown; charset=utf-8"} {
+	for ext, kind := range map[string]string{".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".webp": "image/webp", ".ogg": "audio/ogg", ".mp3": "audio/mpeg", ".aac": "audio/aac", ".mp4": "video/mp4", ".webm": "video/webm", ".pdf": "application/pdf", ".epub": "application/epub+zip", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".webmanifest": "application/manifest+json", ".md": "text/markdown; charset=utf-8"} {
 		mime.AddExtensionType(ext, kind)
 	}
 }
@@ -204,10 +204,10 @@ func isText(p string) bool {
 	return e == ".md" || e == ".markdown"
 }
 
-// isCode says whether the reader shows a file with the colors of its language. The same as Core.reads in the web app.
+// isCode says whether the reader shows a file: code with the colors of its language, and books, Word and PDF. The same as Core.reads in the web app.
 func isCode(p string) bool { return code.MatchString(p) }
 
-var code = regexp.MustCompile(`(?i)\.(txt|log|css|scss|less|js|mjs|cjs|jsx|ts|tsx|json|jsonc|geojson|webmanifest|xml|xsd|xsl|py|java|kt|kts|go|rs|rb|php|pl|r|lua|swift|c|h|cc|cpp|hpp|cs|vb|m|sql|sh|bash|zsh|ps1|bat|cmd|yml|yaml|toml|ini|cfg|conf|properties|diff|patch|graphql|csv|tsv|tex|gradle|vue|ino)$|(^|/)(Makefile|Dockerfile|LICENSE|\.gitignore|\.editorconfig)$`)
+var code = regexp.MustCompile(`(?i)\.(txt|log|css|scss|less|js|mjs|cjs|jsx|ts|tsx|json|jsonc|geojson|webmanifest|xml|xsd|xsl|py|java|kt|kts|go|rs|rb|php|pl|r|lua|swift|c|h|cc|cpp|hpp|cs|vb|m|sql|sh|bash|zsh|ps1|bat|cmd|yml|yaml|toml|ini|cfg|conf|properties|diff|patch|graphql|csv|tsv|tex|gradle|vue|ino|epub|mobi|azw|azw3|prc|fb2|fbz|fb2\.zip|cbz|htmlz|docx|pdf)$|(^|/)(Makefile|Dockerfile|LICENSE|\.gitignore|\.editorconfig)$`)
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.last.Store(time.Now().Unix())

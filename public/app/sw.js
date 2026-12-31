@@ -1,6 +1,6 @@
 /* Answers for the app: its own pages from the device, and everything under app/ from the repository it opens or from what is kept. */
 importScripts('core.js');
-const VERSION = '2.9.0', PAGES = ['./', 'version.json', 'index.html', 'connect.css', 'connect.js', 'look.js', 'words.js', 'core.js', 'host.js', 'keys.js', 'pad.js', 'view.html', 'frame.html', 'view.css', 'view.js', 'vendor/marked.js', 'vendor/purify.js', 'vendor/highlight.js', 'vendor/mermaid.js', 'qr-read.js', 'qr-write.js', 'icon.svg', 'icon-192.png', 'icon-512.png'], HOME = new URL('./', location).href;
+const VERSION = '2.10.0', PAGES = ['./', 'version.json', 'index.html', 'connect.css', 'connect.js', 'look.js', 'words.js', 'core.js', 'host.js', 'keys.js', 'pad.js', 'view.html', 'frame.html', 'view.css', 'view.js', 'papers.js', 'vendor/jszip.js', 'vendor/docx.js', 'vendor/marked.js', 'vendor/purify.js', 'vendor/highlight.js', 'vendor/mermaid.js', 'qr-read.js', 'qr-write.js', 'icon.svg', 'icon-192.png', 'icon-512.png'], HOME = new URL('./', location).href;
 /* The pages of one version are kept together. This worker may be newer than the pages in use: they are changed when the person
    says so in the settings (memory 'ask'); if not, at once. 'shell' remembers the version in use. */
 let using = null;
@@ -48,5 +48,6 @@ self.addEventListener('fetch', (e) => {
   if (path === 'manifest.webmanifest') { e.respondWith(manifest(u.searchParams.get('app'))); return; }
   // Its own pages are kept together, as one version. A new one is another sw.js: it brings all of them before it takes over.
   if (u.search === '?new') return;   // the question whether there is one goes to the network
-  e.respondWith(pages().then((c) => c.match(HOME + path)).then((had) => had || fetch(e.request)));
+  // The reader of PDF is large, and only browsers without one of their own need it: it is kept the first time.
+  e.respondWith(pages().then((c) => c.match(HOME + path).then((had) => had || fetch(e.request).then((r) => { if (r.ok && /^vendor\/pdf\./.test(path)) e.waitUntil(c.put(HOME + path, r.clone())); return r; }))));
 });

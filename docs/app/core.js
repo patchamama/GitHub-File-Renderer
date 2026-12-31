@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   var API = 'https://api.github.com', RAW = 'https://raw.githubusercontent.com', FRESH = 120000, PREFIX = 'app1.', MOST = 4000, BYTES = 600 * 1048576;
-  var KIND = { html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', ico: 'image/x-icon', wasm: 'application/wasm', mp3: 'audio/mpeg', ogg: 'audio/ogg', aac: 'audio/aac', m4a: 'audio/mp4', wav: 'audio/wav', mp4: 'video/mp4', webm: 'video/webm', pdf: 'application/pdf', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', md: 'text/markdown; charset=utf-8', txt: 'text/plain; charset=utf-8', webmanifest: 'application/manifest+json' };
+  var KIND = { html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', ico: 'image/x-icon', wasm: 'application/wasm', mp3: 'audio/mpeg', ogg: 'audio/ogg', aac: 'audio/aac', m4a: 'audio/mp4', wav: 'audio/wav', mp4: 'video/mp4', webm: 'video/webm', pdf: 'application/pdf', epub: 'application/epub+zip', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', md: 'text/markdown; charset=utf-8', txt: 'text/plain; charset=utf-8', webmanifest: 'application/manifest+json' };
   /* Signing in with GitHub: the public number and the name of the GitHub App (Contents, Metadata and Pages, read-only), and the address of
      extension/relay.js for browsers without the extension. Without a number it is not offered */
   var GITHUB = { client: '', slug: '', relay: '' };
@@ -53,7 +53,7 @@
   /* ---------- the apps ---------- */
   function kind(path) { return KIND[path.replace(/^.*\./, '').toLowerCase()] || 'application/octet-stream'; }
   /** What the reader (view.html) shows: Markdown, and code with its colors */
-  function reads(path) { return /\.(md|markdown|txt|log|css|scss|less|js|mjs|cjs|jsx|ts|tsx|json|jsonc|geojson|webmanifest|xml|xsd|xsl|py|java|kt|kts|go|rs|rb|php|pl|r|lua|swift|c|h|cc|cpp|hpp|cs|vb|m|sql|sh|bash|zsh|ps1|bat|cmd|yml|yaml|toml|ini|cfg|conf|properties|diff|patch|graphql|csv|tsv|tex|gradle|vue|ino)$/i.test(path) || /(^|\/)(Makefile|Dockerfile|LICENSE|\.gitignore|\.editorconfig)$/.test(path); }
+  function reads(path) { return /\.(md|markdown|txt|log|css|scss|less|js|mjs|cjs|jsx|ts|tsx|json|jsonc|geojson|webmanifest|xml|xsd|xsl|py|java|kt|kts|go|rs|rb|php|pl|r|lua|swift|c|h|cc|cpp|hpp|cs|vb|m|sql|sh|bash|zsh|ps1|bat|cmd|yml|yaml|toml|ini|cfg|conf|properties|diff|patch|graphql|csv|tsv|tex|gradle|vue|ino|epub|mobi|azw|azw3|prc|fb2|fbz|fb2\.zip|cbz|htmlz|docx|pdf)$/i.test(path) || /(^|\/)(Makefile|Dockerfile|LICENSE|\.gitignore|\.editorconfig)$/.test(path); }
   function page(path) { return /\.(html?|md|markdown)$/i.test(path) ? 1 : 0; }
   function key(path) { return 'https://kept.invalid/' + escape(path); }
   function apps() { return get('apps').then(function (l) { return l || []; }); }
@@ -178,7 +178,7 @@
     var all = []; return (function next(n) { return as(q.account, '/user/repos?per_page=100&sort=pushed&page=' + n).then(function (l) { all = all.concat(l); return l.length === 100 && n < 10 ? next(n + 1) : all; }); })(1);
   }
   function look(q) {
-    return as(q.account, '/repos/' + q.repo).then(function (r) { return as(q.account, '/repos/' + r.full_name + '/git/trees/' + encodeURIComponent(r.default_branch) + '?recursive=1').catch(function (e) { if (e.code === 409) return { tree: [] }; throw e; }).then(function (t) { return { repo: r, short: t.truncated, files: t.tree.filter(function (e) { return e.type === 'blob' && (/\.(html?|pdf|png|jpe?g|gif|webp|svg)$/i.test(e.path) || reads(e.path)); }).map(function (e) { return e.path; }).sort(function (a, b) { return page(b) - page(a); }).slice(0, 5000) }; }); });
+    return as(q.account, '/repos/' + q.repo).then(function (r) { return as(q.account, '/repos/' + r.full_name + '/git/trees/' + encodeURIComponent(r.default_branch) + '?recursive=1').catch(function (e) { if (e.code === 409) return { tree: [] }; throw e; }).then(function (t) { return { repo: r, short: t.truncated, files: t.tree.filter(function (e) { return e.type === 'blob' && (/\.(html?|png|jpe?g|gif|webp|svg)$/i.test(e.path) || reads(e.path)); }).map(function (e) { return e.path; }).sort(function (a, b) { return page(b) - page(a); }).slice(0, 5000) }; }); });
   }
   var live = {};
   /** An app opened with an account that renews its key goes on with the newest one */
