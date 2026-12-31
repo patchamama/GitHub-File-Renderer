@@ -311,6 +311,7 @@ class App(unittest.TestCase):
         self.assertRegex(self.page.inner_text("#updated"), r"Last update on this device: \w+ \d+, \d{4}")
         self.page.click("#check")
         self.page.wait_for_selector("text=It is the latest version.")
+        self.page.uncheck("#autoTake")
         version[0] = "99.0.0"
         try:
             self.page.click("#check")
@@ -329,11 +330,12 @@ class App(unittest.TestCase):
             self.context.set_offline(False)
             version[0] = ""
 
-    def test_updates_wait_for_the_person_unless_told_otherwise(self):
+    def test_it_renews_itself_unless_told_otherwise(self):
         home = "window.WORDS && WORDS.en.home"
         self.page.wait_for_selector("#home:not([hidden])")
         self.page.click("#prefsGo")
-        self.assertEqual([True, False], [self.page.is_checked("#autoCheck"), self.page.is_checked("#autoTake")])
+        self.assertEqual([True, True], [self.page.is_checked("#autoCheck"), self.page.is_checked("#autoTake")])
+        self.page.uncheck("#autoTake")
         version[0] = "98.0.0"
         try:
             for _ in range(2):   # the browser itself finds the new worker, and the pages stay as they are
@@ -344,7 +346,7 @@ class App(unittest.TestCase):
             self.page.click("#prefsGo")
             self.page.check("#autoTake")
             self.page.click("#prefsGo")
-            self.page.evaluate("localStorage.removeItem('checked')")
+            version[0] = "98.0.1"   # nobody is asked: another version is found when the page is opened
             self.page.reload()
             self.page.wait_for_function(home + " === 'Renewed apps'", timeout=20000)
             self.page.wait_for_selector("#home:not([hidden])")

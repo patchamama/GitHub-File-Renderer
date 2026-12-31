@@ -1,8 +1,8 @@
 /* Answers for the app: its own pages from the device, and everything under app/ from the repository it opens or from what is kept. */
 importScripts('core.js');
-const VERSION = '2.8.0', PAGES = ['./', 'version.json', 'index.html', 'connect.css', 'connect.js', 'look.js', 'words.js', 'core.js', 'host.js', 'keys.js', 'pad.js', 'view.html', 'frame.html', 'view.css', 'view.js', 'vendor/marked.js', 'vendor/purify.js', 'vendor/highlight.js', 'vendor/mermaid.js', 'qr-read.js', 'qr-write.js', 'icon.svg', 'icon-192.png', 'icon-512.png'], HOME = new URL('./', location).href;
+const VERSION = '2.9.0', PAGES = ['./', 'version.json', 'index.html', 'connect.css', 'connect.js', 'look.js', 'words.js', 'core.js', 'host.js', 'keys.js', 'pad.js', 'view.html', 'frame.html', 'view.css', 'view.js', 'vendor/marked.js', 'vendor/purify.js', 'vendor/highlight.js', 'vendor/mermaid.js', 'qr-read.js', 'qr-write.js', 'icon.svg', 'icon-192.png', 'icon-512.png'], HOME = new URL('./', location).href;
 /* The pages of one version are kept together. This worker may be newer than the pages in use: they are changed when the person
-   says so, or at once when that was chosen in the settings (memory 'auto'). 'shell' remembers the version in use. */
+   says so in the settings (memory 'ask'); if not, at once. 'shell' remembers the version in use. */
 let using = null;
 async function take() {
   const c = await caches.open('shell-' + VERSION); await c.addAll(PAGES.map((p) => new Request(p, { cache: 'reload' })));
@@ -10,7 +10,7 @@ async function take() {
   await Promise.all((await caches.keys()).filter((n) => n.startsWith('shell-') && n !== 'shell-' + VERSION).map((n) => caches.delete(n)));
 }
 async function pages() { using = using || await Core.memo('shell') || VERSION; return caches.open('shell-' + using); }
-self.addEventListener('install', (e) => e.waitUntil((async () => { if (!await Core.memo('shell') || await Core.memo('auto')) await take(); await self.skipWaiting(); })()));
+self.addEventListener('install', (e) => e.waitUntil((async () => { if (!await Core.memo('shell') || !await Core.memo('ask')) await take(); await self.skipWaiting(); })()));
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('message', (e) => { if (e.data === 'take') e.waitUntil(take().then(() => e.ports[0].postMessage('taken'), () => e.ports[0].postMessage('failed'))); });
 
@@ -27,7 +27,8 @@ async function content(request, id, path) {
   const app = await Core.app(id);
   if (!app) return request.mode === 'navigate' ? Response.redirect(HOME) : new Response(null, { status: 404 });
   if (!path || path.endsWith('/')) path += 'index.html';
-  if (request.mode === 'navigate' && /\.(md|markdown)$/i.test(path)) return Response.redirect(HOME + 'view.html?app=' + id + '&file=' + encodeURIComponent(path));
+  const raw = new URL(request.url).searchParams.has('raw');
+  if (!raw && ((request.mode === 'navigate' && /\.(md|markdown)$/i.test(path)) || (request.destination === 'document' && Core.reads(path)))) return Response.redirect(HOME + 'view.html?app=' + id + '&file=' + encodeURIComponent(path));
   try {
     const r = await app.file(path);   // Ctrl+N and ten touches at the top show all the apps
     if (request.mode === 'navigate' && /^text\/html/.test(r.headers.get('Content-Type'))) return new Response(wear(await r.text()), { headers: { 'Content-Type': 'text/html; charset=utf-8' } });

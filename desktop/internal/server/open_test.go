@@ -74,6 +74,8 @@ func start(t *testing.T, preset connect.To) (*Server, *http.Client, string) {
 	t.Setenv("HOME", t.TempDir()) // macOS keeps both folders there
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // and Windows here
+	t.Setenv("APPDATA", t.TempDir())
 	s := &Server{App: config.App{ID: "app", Title: "App", Browse: true}, Web: fstest.MapFS{"connect.html": {Data: []byte("ask")}, "index.html": {Data: []byte("viewer")}}, Now: time.Now}
 	s.Hub = &Hub{Window: s, Preset: preset}
 	at, err := s.Start()

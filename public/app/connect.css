@@ -77,3 +77,4 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 :root[data-view=list] .gear, :root[data-view=details] .gear { top: calc(50% - 18px); }
 @media (max-width: 1000px) { #news, #jump { margin-inline: 20px; } } #jump a { color: var(--accent); }
 .offer { margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); } .offer p { margin: 0 0 10px; } .code { margin: 14px 0; font: 700 30px/1.2 ui-monospace, Consolas, monospace; letter-spacing: .12em; text-align: center; user-select: all; } #extSteps li { margin: 8px 0; }
+#extShow { display: block; width: 100%; height: auto; margin: 14px 0; border: 1px solid #8886; border-radius: 10px; }

@@ -17,6 +17,7 @@ import (
 func open(t *testing.T, a config.App, files map[string][]byte, now func() time.Time) (*Server, *http.Client, string) {
 	t.Setenv("HOME", t.TempDir()) // macOS keeps the folder there
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // and Windows here
 	s := &Server{App: a, Web: fstest.MapFS{"index.html": {Data: []byte("viewer")}}, Now: now}
 	if files != nil {
 		p, err := config.Pack(a, files)

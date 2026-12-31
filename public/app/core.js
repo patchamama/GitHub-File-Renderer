@@ -52,6 +52,9 @@
 
   /* ---------- the apps ---------- */
   function kind(path) { return KIND[path.replace(/^.*\./, '').toLowerCase()] || 'application/octet-stream'; }
+  /** What the reader (view.html) shows: Markdown, and code with its colors */
+  function reads(path) { return /\.(md|markdown|txt|log|css|scss|less|js|mjs|cjs|jsx|ts|tsx|json|jsonc|geojson|webmanifest|xml|xsd|xsl|py|java|kt|kts|go|rs|rb|php|pl|r|lua|swift|c|h|cc|cpp|hpp|cs|vb|m|sql|sh|bash|zsh|ps1|bat|cmd|yml|yaml|toml|ini|cfg|conf|properties|diff|patch|graphql|csv|tsv|tex|gradle|vue|ino)$/i.test(path) || /(^|\/)(Makefile|Dockerfile|LICENSE|\.gitignore|\.editorconfig)$/.test(path); }
+  function page(path) { return /\.(html?|md|markdown)$/i.test(path) ? 1 : 0; }
   function key(path) { return 'https://kept.invalid/' + escape(path); }
   function apps() { return get('apps').then(function (l) { return l || []; }); }
   function name(c) { return root.crypto.subtle.digest('SHA-256', new TextEncoder().encode([c.repo.toLowerCase(), c.ref, c.path].concat(c.site || []).join('\n'))).then(function (b) { return Array.from(new Uint8Array(b).slice(0, 5), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
@@ -175,7 +178,7 @@
     var all = []; return (function next(n) { return as(q.account, '/user/repos?per_page=100&sort=pushed&page=' + n).then(function (l) { all = all.concat(l); return l.length === 100 && n < 10 ? next(n + 1) : all; }); })(1);
   }
   function look(q) {
-    return as(q.account, '/repos/' + q.repo).then(function (r) { return as(q.account, '/repos/' + r.full_name + '/git/trees/' + encodeURIComponent(r.default_branch) + '?recursive=1').catch(function (e) { if (e.code === 409) return { tree: [] }; throw e; }).then(function (t) { return { repo: r, short: t.truncated, files: t.tree.filter(function (e) { return e.type === 'blob' && /\.(html?|md|markdown)$/i.test(e.path); }).slice(0, 5000).map(function (e) { return e.path; }) }; }); });
+    return as(q.account, '/repos/' + q.repo).then(function (r) { return as(q.account, '/repos/' + r.full_name + '/git/trees/' + encodeURIComponent(r.default_branch) + '?recursive=1').catch(function (e) { if (e.code === 409) return { tree: [] }; throw e; }).then(function (t) { return { repo: r, short: t.truncated, files: t.tree.filter(function (e) { return e.type === 'blob' && (/\.(html?|pdf|png|jpe?g|gif|webp|svg)$/i.test(e.path) || reads(e.path)); }).map(function (e) { return e.path; }).sort(function (a, b) { return page(b) - page(a); }).slice(0, 5000) }; }); });
   }
   var live = {};
   /** An app opened with an account that renews its key goes on with the newest one */
@@ -301,5 +304,5 @@
   function step() { var n = 0; return running || keep(null, function () { n++; }, function () { return n >= 2; }); }
   return { conn: c, file: file, groups: groups, keep: keep, drop: drop, step: step, forget: forget };
   }
-  root.Core = { github: GITHUB, way: way, memo: function (k, v) { return v === undefined ? get(k) : set(k, v); }, accounts: accounts, sign: sign, signOut: signOut, lend: lend, repos: repos, tree: look, open: open, twin: twin, apps: apps, app: app, encode: encode, decode: decode, address: address, kind: kind, wrong: wrong };
+  root.Core = { reads: reads, github: GITHUB, way: way, memo: function (k, v) { return v === undefined ? get(k) : set(k, v); }, accounts: accounts, sign: sign, signOut: signOut, lend: lend, repos: repos, tree: look, open: open, twin: twin, apps: apps, app: app, encode: encode, decode: decode, address: address, kind: kind, wrong: wrong };
 })(self);

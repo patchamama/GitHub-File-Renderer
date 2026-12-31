@@ -1,11 +1,11 @@
-/* A Markdown page as GitHub shows it: ?file=docs/read.md (in the web app also ?app=ID). Pictures, sounds and links are found from
+/* A Markdown page as GitHub shows it, or a file of code with its colors: ?file=docs/read.md (in the web app also ?app=ID). Pictures, sounds and links are found from
    the place of the file; a link to another Markdown page opens here, one to HTML opens that page. */
 (function () {
   'use strict';
   var q = new URLSearchParams(location.search), app = q.get('app'), file = q.get('file') || 'README.md', root = new URL(app ? 'app/' + app + '/' : '/', location.href).href;
   function path(p) { return p.split('/').map(encodeURIComponent).join('/'); }
   function here(p) { return location.pathname + '?' + (app ? 'app=' + app + '&' : '') + 'file=' + encodeURIComponent(p); }
-  var at = root + path(file), page = document.getElementById('page'), look = {}; try { look = JSON.parse(localStorage.getItem('look')) || {}; } catch (e) { /* private window */ }
+  var at = root + path(file) + (/\.(md|markdown)$/i.test(file) ? '' : '?raw'), page = document.getElementById('page'), look = {}; try { look = JSON.parse(localStorage.getItem('look')) || {}; } catch (e) { /* private window */ }
   var asked = app ? Promise.resolve(look) : fetch('/__app/api/look').then(function (r) { return r.ok ? r.json() : look; }).catch(function () { return look; });   // in the program the settings are asked for: this app has an address of its own
   asked.then(function (l) { look = l; if (l.mode) document.documentElement.dataset.mode = l.mode; });
   var TABS = { en: ['Page', 'Source'], es: ['Página', 'Fuente'], de: ['Seite', 'Quelltext'], it: ['Pagina', 'Sorgente'], pt: ['Página', 'Fonte'], fr: ['Page', 'Source'] };
@@ -15,6 +15,17 @@
     pre.append(el('span', 'lines', text.replace(/\n$/, '').split('\n').map(function (x, i) { return i + 1; }).join('\n')), c); box.append(pre, copy(text)); document.getElementById('tabs').hidden = false;
     var pair = [['tabPage', 'page'], ['tabSource', 'source']]; function show(n) { pair.forEach(function (p, i) { document.getElementById(p[1]).hidden = i !== n; var t = document.getElementById(p[0]); t.setAttribute('aria-selected', String(i === n)); t.tabIndex = i === n ? 0 : -1; }); document.getElementById('toc').style.visibility = n ? 'hidden' : ''; window.scrollTo(0, 0); }
     pair.forEach(function (p, i) { var t = document.getElementById(p[0]); t.textContent = names[i]; t.onclick = function () { show(i); }; t.onkeydown = function (e) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { show(1 - i); document.getElementById(pair[1 - i][0]).focus(); } }; }); show(0);
+  }
+  /** A file that is not Markdown: its lines numbered, with the colors of its language; a table for what is one */
+  var LANG = { js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript', ts: 'typescript', tsx: 'typescript', py: 'python', xml: 'xml', xsd: 'xml', xsl: 'xml', vue: 'xml', sh: 'bash', bash: 'bash', zsh: 'bash', yml: 'yaml', rb: 'ruby', rs: 'rust', kt: 'kotlin', kts: 'kotlin', cs: 'csharp', vb: 'vbnet', h: 'c', hpp: 'cpp', cc: 'cpp', ino: 'cpp', m: 'objectivec', pl: 'perl', toml: 'ini', cfg: 'ini', conf: 'ini', properties: 'ini', patch: 'diff', jsonc: 'json', geojson: 'json', webmanifest: 'json', makefile: 'makefile' }, PLAIN = /^(txt|log|csv|tsv|license|gitignore|editorconfig)$/;
+  function cells(text, by) { var rows = [[]], w = '', q = false, i, c; for (i = 0; i < text.length; i++) { c = text[i]; if (q) { if (c === '"' && text[i + 1] === '"') { w += c; i++; } else if (c === '"') q = false; else w += c; } else if (c === '"' && !w) q = true; else if (c === by || c === '\n') { rows[rows.length - 1].push(w.replace(/\r$/, '')); w = ''; if (c === '\n') rows.push([]); } else w += c; } if (w || rows[rows.length - 1].length) rows[rows.length - 1].push(w); return rows.filter(function (r) { return r.length; }); }
+  function code(text) {
+    var ext = file.replace(/^.*[./]/, '').toLowerCase(), h = window.hljs, lang = LANG[ext] || ext, shown = text, box = el('div', 'file'), pre = el('pre', 'raw'), c = el('code'), save = el('a', 'save', '⤓');
+    if (lang === 'json' && text.trim().indexOf('\n') < 0) try { shown = JSON.stringify(JSON.parse(text), null, 2); } catch (e) { /* as it is */ }
+    c.textContent = shown; if (h && !PLAIN.test(ext) && shown.length < 1e6) try { c.innerHTML = h.getLanguage(lang) ? h.highlight(shown, { language: lang }).value : h.highlightAuto(shown.slice(0, 2e5)).value; if (!h.getLanguage(lang) && shown.length > 2e5) c.textContent = shown; } catch (e) { /* plain is good enough */ }
+    pre.append(el('span', 'lines', shown.replace(/\n$/, '').split('\n').map(function (x, i) { return i + 1; }).join('\n')), c); save.href = URL.createObjectURL(new Blob([text])); save.download = file.replace(/^.*\//, ''); save.setAttribute('aria-label', 'Download'); box.append(pre, copy(text), save);
+    if (/^[ct]sv$/.test(ext)) { var rows = cells(text, ext === 'tsv' ? '\t' : (text.split('\n')[0].split(';').length > text.split('\n')[0].split(',').length ? ';' : ',')), tb = el('table'), wide = el('div', 'wide'); rows.slice(0, 2000).forEach(function (r, i) { var tr = tb.insertRow(); r.forEach(function (x) { tr.append(el(i ? 'td' : 'th', '', x)); }); }); wide.append(tb); page.append(wide); }
+    page.append(box); document.body.classList.add('code'); document.title = file.replace(/^.*\//, '');
   }
   function copy(text) { var b = el('button', 'copy', '⧉'); b.type = 'button'; b.setAttribute('aria-label', 'Copy'); b.onclick = function () { navigator.clipboard.writeText(text).then(function () { b.textContent = '✓'; setTimeout(function () { b.textContent = '⧉'; }, 1500); }); }; return b; }
   var ICON = { note: 'ℹ', tip: '💡', important: '❗', warning: '⚠', caution: '⛔' };
@@ -83,5 +94,5 @@
   }
   document.getElementById('path').textContent = file; document.getElementById('back').onclick = function () { history.back(); }; document.getElementById('back').hidden = history.length < 2;
   document.getElementById('list').addEventListener('click', function () { document.getElementById('toc').open = false; });
-  fetch(at).then(function (r) { if (!r.ok) throw r; return r.text(); }).then(function (text) { paint(text); return asked.then(function (l) { if (l.source) source(text); }); }).catch(function (e) { page.textContent = e && e.status ? 'Not found: ' + file : 'No connection'; });
+  fetch(at).then(function (r) { if (!r.ok) throw r; return r.text(); }).then(function (text) { if (!/\.(md|markdown)$/i.test(file)) return code(text); paint(text); return asked.then(function (l) { if (l.source) source(text); }); }).catch(function (e) { page.textContent = e && e.status ? 'Not found: ' + file : 'No connection'; });
 })();

@@ -33,7 +33,7 @@ func TestAnAccountShowsItsRepositoriesAndItsKeyStaysHere(t *testing.T) {
 	if _, text, _ := ask(t, c, base+"repos?account=me&all=1&q=play"); !strings.Contains(text, "you/play") {
 		t.Error("search", text)
 	}
-	if _, text, _ := ask(t, c, base+"tree?account=me&repo=me/play"); !strings.Contains(text, `"files":["index.html","docs/read.md"]`) || !strings.Contains(text, `"private":true`) {
+	if _, text, _ := ask(t, c, base+"tree?account=me&repo=me/play"); !strings.Contains(text, `"files":["index.html","docs/read.md","a.js"]`) || !strings.Contains(text, `"private":true`) {
 		t.Error("tree", text)
 	}
 	id, own := enter(t, c, "http://"+s.host, `{"address":"me/play","account":"me"}`)

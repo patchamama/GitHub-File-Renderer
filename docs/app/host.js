@@ -5,13 +5,14 @@
   var HOME = new URL('./', location.href).href, phone = window.Phone, all = new URLSearchParams(location.search).has('all'), made = phone && phone.preset ? phone.preset() : '', apple = navigator.standalone !== undefined && !phone, worker = navigator.serviceWorker, serves = true;
   /** Some browsers, like Bluefy on an iPhone, have no service worker, or refuse it. Then nobody can answer for the files of a
       repository, and only what is published at an address of its own is opened */
-  var ready = (worker ? worker.register('sw.js').then(function () { return worker.ready; }).then(function () {
+  var ready = (worker ? worker.register('sw.js', { updateViaCache: 'none' }).then(function () { return worker.ready; }).then(function () {
     return worker.controller || new Promise(function (ok) { worker.addEventListener('controllerchange', ok, { once: true }); setTimeout(ok, 3000); });
   }) : Promise.reject()).catch(function () { serves = false; });
   function version(now) { return fetch('version.json' + (now && now !== 'all' ? '?new' : ''), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { return now === 'android' ? d.android : now === 'all' ? d : d.version; }).catch(function () { if (now && now !== 'all') throw Core.wrong(0); return ''; }); }
   function newer(a, b) { a = String(a).split('.'); b = String(b).split('.'); for (var i = 0; i < 3; i++) if ((+a[i] || 0) !== (+b[i] || 0)) return (+a[i] || 0) > (+b[i] || 0); return false; }
-  var began = version('all').then(function (d) { return d.version; });
-  if (worker && worker.controller) worker.addEventListener('controllerchange', function () { Promise.all([began, version('all')]).then(function (v) { var h = document.getElementById('home'); if (v[1].version !== v[0] && h && !h.hidden) location.reload(); }); });   // it was renewed without asking, as was chosen
+  var looked = Date.now(), began = version('all').then(function (d) { return d.version; });
+  if (worker && worker.controller) worker.addEventListener('controllerchange', function () { Promise.all([began, version('all')]).then(function (v) { var h = document.getElementById('home'); if (v[1].version !== v[0] && h && !h.hidden) location.reload(); }); });   // it was renewed by itself
+  if (worker) document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - looked > 36e5) { looked = Date.now(); worker.getRegistration().then(function (r) { return r && r.update(); }).catch(function () { /* without a network */ }); } });   // a page that stays open for days
   /** Brings the newest worker, and tells it to take all the pages of its version; then everything begins again with them */
   function renew() {
     return (serves ? worker.getRegistration() : Promise.resolve()).then(function (r) {
@@ -22,7 +23,7 @@
   }
   function path(p) { return p.split('/').map(encodeURIComponent).join('/'); }
   function icon(c) { if (c.site) return c.icon; return c.icon ? HOME + 'app/' + c.id + '/' + path(c.icon) : ''; }
-  function home(c) { return c.site && !serves && !c.lends ? c.site : c.site ? HOME + 'frame.html?app=' + c.id : /\.(md|markdown)$/i.test(c.entry) ? HOME + 'view.html?app=' + c.id + '&file=' + encodeURIComponent(c.entry) : HOME + 'app/' + c.id + '/' + path(c.entry); }
+  function home(c) { return c.site && !serves && !c.lends ? c.site : c.site ? HOME + 'frame.html?app=' + c.id : Core.reads(c.entry) ? HOME + 'view.html?app=' + c.id + '&file=' + encodeURIComponent(c.entry) : HOME + 'app/' + c.id + '/' + path(c.entry); }
   function app(id) { return ready.then(function () { return Core.app(id); }).then(function (a) { if (!a) throw Core.wrong(404); return a; }); }
   /** Without a service worker: the published page of what was asked for */
   function outside(x) {
@@ -51,7 +52,7 @@
     keep: function (id, ids, tick) { return app(id).then(function (a) { return a.keep(ids, tick).then(function () { return ids ? a.drop() : null; }); }); },
     accounts: function (x) { return (x ? x.forget ? Core.signOut(x.forget) : Core.sign(x.token) : Promise.resolve()).then(Core.accounts).then(function (l) { return { accounts: l.map(function (a) { return { login: a.login, app: !!a.client }; }) }; }); },
     repos: function (q) { return Core.repos(q).then(function (l) { return { repos: l }; }); }, tree: Core.tree,
-    prefs: function (p) { return (p ? Core.memo('auto', !!p.auto && !p.nocheck) : Promise.resolve()).then(function () { return ready; }).then(function () { return version('all'); }).then(function (v) { return { version: v.version, date: v.date }; }); },
+    prefs: function (p) { return (p ? Core.memo('ask', p.auto === false || !!p.nocheck) : Promise.resolve()).then(function () { return ready; }).then(function () { return version('all'); }).then(function (v) { return { version: v.version, date: v.date }; }); },
     browse: function (url) { window.open(url, '_blank', 'noopener'); return Promise.resolve(); },
     alone: function (id) { return app(id).then(function (a) { if (apple) return onHome(a.conn); if (!phone) return { hint: true }; return picture(a.conn).then(function (p) { phone.pin(id, a.conn.title, p); return {}; }); }); }
   };

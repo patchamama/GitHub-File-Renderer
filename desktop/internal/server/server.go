@@ -185,7 +185,7 @@ func (s *Server) home() string {
 	} else if t != "" {
 		return t // it does not let itself be shown inside another page
 	}
-	if s.Hub != nil && isText(s.App.Entry) {
+	if s.Hub != nil && (isText(s.App.Entry) || isCode(s.App.Entry)) {
 		return "/__app/web/view.html?file=" + url.QueryEscape(s.App.Entry)
 	}
 	if s.App.Entry != "" && isPage(s.App.Entry) && !s.App.Browse {
@@ -203,6 +203,11 @@ func isText(p string) bool {
 	e := strings.ToLower(path.Ext(p))
 	return e == ".md" || e == ".markdown"
 }
+
+// isCode says whether the reader shows a file with the colors of its language. The same as Core.reads in the web app.
+func isCode(p string) bool { return code.MatchString(p) }
+
+var code = regexp.MustCompile(`(?i)\.(txt|log|css|scss|less|js|mjs|cjs|jsx|ts|tsx|json|jsonc|geojson|webmanifest|xml|xsd|xsl|py|java|kt|kts|go|rs|rb|php|pl|r|lua|swift|c|h|cc|cpp|hpp|cs|vb|m|sql|sh|bash|zsh|ps1|bat|cmd|yml|yaml|toml|ini|cfg|conf|properties|diff|patch|graphql|csv|tsv|tex|gradle|vue|ino)$|(^|/)(Makefile|Dockerfile|LICENSE|\.gitignore|\.editorconfig)$`)
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.last.Store(time.Now().Unix())
@@ -332,7 +337,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, s.home(), http.StatusSeeOther)
 			return
 		}
-		if s.Hub != nil && isText(p) && r.Header.Get("Sec-Fetch-Dest") == "document" { // a link to a Markdown page, also from HTML
+		if s.Hub != nil && !r.URL.Query().Has("raw") && (isText(p) || isCode(p)) && r.Header.Get("Sec-Fetch-Dest") == "document" { // a link to a Markdown page, also from HTML
 			http.Redirect(w, r, "/__app/web/view.html?file="+url.QueryEscape(strings.TrimPrefix(p, "/")), http.StatusSeeOther)
 			return
 		}

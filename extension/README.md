@@ -8,7 +8,7 @@ The [web app](https://patchamama.github.io/GitHub-File-Renderer/app/) says how u
 
 | Browser | |
 |---|---|
-| Chrome, Edge, Brave | Unpack [chrome.zip](https://patchamama.github.io/GitHub-File-Renderer/extension/chrome.zip) in a folder that stays there. In `chrome://extensions` turn on *Developer mode*, choose *Load unpacked* and that folder |
+| Chrome, Edge, Brave | Download [chrome.zip](https://patchamama.github.io/GitHub-File-Renderer/extension/chrome.zip). In `chrome://extensions` turn on *Developer mode* and drag the file onto the page. If it is not accepted, unpack it in a folder that stays there, choose *Load unpacked* and that folder. <br>![The steps](../public/extension/steps-en.gif) |
 | Firefox 140 or newer | Until Mozilla signs it: [firefox-unsigned.zip](https://patchamama.github.io/GitHub-File-Renderer/extension/firefox-unsigned.zip) in `about:debugging#/runtime/this-firefox`, *Load Temporary Add-on*. It stays until Firefox is closed |
 
 Then press its icon on any page of a repository.
