@@ -41,7 +41,7 @@
       return pcAsk('offline', { app: id }, { want: ids, drop: true }).then(function look() { return pc.offline(id).then(function (d) { var a = 0, n = 0; d.groups.forEach(function (g) { if (g.want) { a += g.size; n += g.kept; } }); if (tick) tick(n, a); return d.whole ? d : new Promise(function (ok) { setTimeout(ok, 1500); }).then(look); }); });
     }
   };
-  var host = window.AppConnection || pc, query = new URLSearchParams(location.search), id = query.get('app') || '', settings = query.has('settings'), without = false, list = [], info = {}, home = '/', prefs = LOOK.last(), about = {}, state = null, VIEWS = ['home', 'recs', 'scanner', 'ask', 'sign', 'repos', 'tree', 'allow', 'wait', 'settings', 'prefs'];
+  var host = window.AppConnection || pc, query = new URLSearchParams(location.search), id = query.get('app') || '', settings = query.has('settings'), without = false, list = [], info = {}, home = '/', prefs = LOOK.last(), about = {}, state = null, VIEWS = ['home', 'recs', 'scanner', 'ask', 'sign', 'device', 'ext', 'repos', 'tree', 'allow', 'wait', 'settings', 'prefs'];
 
   function show(x) { VIEWS.forEach(function (n) { $(n).hidden = n !== x; }); $('homeGo').hidden = x === 'home'; if (x !== 'scanner') camera(false); window.scrollTo(0, 0); }
   function why(e) { return t['e' + e.code] || e.message || t.e0; }
@@ -51,6 +51,7 @@
     var l = LANGS[prefs.lang] ? prefs.lang : 'en'; t = window.WORDS[l]; document.documentElement.lang = l;
     put({ homeTitle: t.home, exTitle: t.examples, exHide: t.hide, addHead: t.addTitle, recsGo: t.recs, recsTitle: t.recs, recsText: t.recsText, mineLabel: t.mine, scanLabel: t.scan, scanText: t.scanText, askLabel: t.address, askText: t.addressText, localLabel: t.local, localText: t.localText, scanTitle: t.scan, picture: t.picture, codeLabel: t.code, codeGo: t.open, whereLabel: t.where, whereHelp: t.whereHelp, keyLabel: t.key, keyHelp: t.keyHelp, makeOne: t.make, deployLabel: t.deploy, deployText: t.deployText, askGo: t.open,
       signTitle: t.mine, system: t.system, systemText: t.systemText, withKey: t.withKey, accountKey: t.accountKey, makeAll: t.makeAll, signGo: t.signIn, reposTitle: t.mine, signOut: t.signOut, allLabel: t.all, whole: t.whole, published: t.deploy, filesLabel: t.files, treeBack: '← ' + t.back, allowTitle: t.allow, allowText: t.allowText, allowGo: t.allowGo, allowNo: t.allowNo, waitTitle: t.wait, waitText: t.waitText, early: t.early,
+      extAsk: t.extAsk, extTitle: t.extTitle, extLead: t.extLead, githubGo: t.github, githubText: t.githubText, deviceTitle: t.github, deviceText: t.deviceText, deviceGo: t.deviceGo, choose: t.choose,
       setOpen: t.open, aloneLabel: t.alone, alone: t.aloneGo, offLabel: t.off, offText: t.offText, offGo: t.offGo, shareLabel: t.share, shareText: t.shareText, share: t.shareGo, ownTitle: t.ownKey, ownMake: t.make, ownPaste: t.paste, ownGo: t.use, forgetLabel: t.forget, forgetText: t.forgetText, forget: t.forgetGo,
       padHead: t.padHead, padLabel: t.padMouse, keysLabel: t.padKeys, padStyleLabel: t.padStyle, padSpeedLabel: t.padSpeed, padText: t.padText, sourceLabel: t.source, updatesLabel: t.updates, autoCheckLabel: t.autoCheck, autoTakeLabel: t.autoTake, prefsTitle: t.settings, langLabel: t.language, modeLabel: t.mode, skinLabel: t.skin, accentLabel: t.accent, radiusLabel: t.radius, fontLabel: t.font, browserLabel: host.browsers ? t.openWith : t.browser, browserText: host.browsers ? t.openText : t.browserText, viewLabel: t.view, jumpNo: t.jumpNo, jumpGet: t.jumpGet, exShow: t.showEx, check: t.check, newsGo: t.update, newsNo: t.later });
     all$('.back').forEach(function (b) { b.textContent = '← ' + t.back; }); $('prefsGo').setAttribute('aria-label', t.settings); $('homeGo').setAttribute('aria-label', t.home); $('homeGo').title = t.home; $('signMore').setAttribute('aria-label', t.withKey);
@@ -109,7 +110,7 @@
       list = d.apps; info = d; document.title = t.home; $('brand').textContent = d.title || 'Apps'; show('home');
       $('mineBox').hidden = !list.length; $('cards').replaceChildren.apply($('cards'), list.map(function (a) { return card(a.title, a.icon, '', undefined, function () { go(a.id, false); }, function () { go(a.id, true); }, null, said(a.from)); }));
       var left = fresh(EXAMPLES); $('exBox').hidden = !!prefs.hide || !!d.preset || !left.length; $('examples').replaceChildren.apply($('examples'), left.map(function (x) { return card(t[x.name], x.icon, x.letter, x.hue, function () { add({ address: x.address }); }); }));
-      $('recsGo').hidden = !!d.preset || !fresh(RECS).length; $('ways').hidden = false; $('foot').textContent = about.version ? called() : ''; $('mineWay').hidden = !!d.preset; $('localWay').hidden = !host.pick || !!d.preset; $('mineText').textContent = t.mineText;
+      $('recsGo').hidden = !!d.preset || !fresh(RECS).length; $('ways').hidden = false; $('foot').textContent = about.version ? called() : ''; $('mineWay').hidden = !!d.preset; $('localWay').hidden = !host.pick || !!d.preset; $('mineText').textContent = t.mineText; $('extWay').hidden = !ext || !!d.preset; if (ext) put({ extLabel: ext.here() ? t.extOpen : t.extTitle, extText: ext.here() ? t.extOpenText : t.extText });
       if (!d.preset) host.accounts().then(function (a) { var f = (a.found || []).join(', '); $('mineText').textContent = a.accounts.length ? a.accounts.map(function (x) { return x.login; }).join(', ') : f ? t.found.replace('{0}', f) : t.mineText; seen = a; if (owner()) $('recsGo').hidden = false; }).catch(function () { /* later */ });
       if (d.preset && !list.length) ask();
     }).catch(function (e) { show('home'); put({ mineText: why(e) }); });
@@ -156,10 +157,30 @@
   }
   function add(x) {
     show('wait'); put({ waitTitle: t.wait, waitText: t.waitText }); $('early').hidden = true; document.querySelector('div.wait').hidden = false;
-    return host.open(x).then(function (a) { $('code').value = $('token').value = $('address').value = ''; list = list.length ? list : [a]; return go(a.id, false); }).catch(function (e) { if (x.account && !x.own) { show('tree'); $('treeState').textContent = why(e); } else ask(x, e); });
+    return host.open(x).then(function (a) { $('code').value = $('token').value = $('address').value = ''; list = list.length ? list : [a]; return go(a.id, false); }).catch(function (e) { var at = e.code === 404 || e.code === 401 ? onGitHub(x) : ''; if (at && !x.account && !x.token && ext && ext.here()) return ext.open(at).catch(function (o) { ask(x, o); }); if (x.account && !x.own) { show('tree'); $('treeState').textContent = why(e); } else ask(x, e); });
   }
+  /* ---------- the extension of the browser: private repositories with the session of github.com, without a key ---------- */
+  var ext = host.extension && host.extension.kind ? host.extension : null, wanted = '';
+  /** What was asked for, as an address of github.com, or '' when it is something else */
+  function onGitHub(x) {
+    var w = String((x && (x.code || x.address)) || ''), c; try { c = /^app1\./.test(w) ? JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(w.slice(5).replace(/-/g, '+').replace(/_/g, '/')), function (y) { return y.charCodeAt(0); }))) : null; } catch (e) { return ''; }
+    if (!c) { var m = /^(?:https?:\/\/(?:www\.)?github\.com\/)?([\w-]+\/[\w.-]+?)(?:\.git)?(?:\/(?:tree|blob)\/([^?#]+))?\/?(?:[?#].*)?$/.exec(w.trim()); return m ? 'https://github.com/' + m[1] + (m[2] ? '/tree/' + m[2] : '') : ''; }
+    return c.repo ? 'https://github.com/' + c.repo + (c.ref ? '/tree/' + c.ref + (c.path ? '/' + String(c.path).split('/').map(encodeURIComponent).join('/') : '') : '') : '';
+  }
+  function offer(url) {   // how to put it in this browser. No page may install one from a file: it is unpacked by hand until a shop has it
+    wanted = url || ''; ext.later(wanted); show('ext'); put({ extGet: t.wait, extNote: '' }); $('extSteps').replaceChildren(); $('extGet').disabled = true;
+    return ext.about().then(function (v) {
+      var fox = ext.kind === 'firefox', one = v.store || (fox && v.signed), page = { edge: 'edge://extensions', brave: 'brave://extensions' }[ext.browser] || 'chrome://extensions', from = v.store || ext.files + (fox ? one ? 'firefox.xpi' : 'firefox-unsigned.zip' : 'chrome.zip');
+      $('extGet').disabled = false; $('extGet').onclick = function () { ext.later(wanted); if (v.store) host.browse(from); else location.assign(from); }; put({ extGet: one ? t.extInstall : t.extGet, extNote: t.extNote });
+      $('extSteps').replaceChildren.apply($('extSteps'), (one ? [] : fox ? [t.extFox1, t.extFox2] : [t.extStep1, t.extStep2.replace('{0}', page), t.extStep3]).map(function (w) { return el('li', { textContent: w }); }));
+    }).catch(function (e) { put({ extGet: t.extGet, extNote: why(e) }); });
+  }
+  $('goExt').addEventListener('click', function () { if (ext.here()) ext.open('').catch(function (e) { put({ extText: why(e) }); }); else offer(''); });
+  $('extGo').addEventListener('click', function () { if (ext.here()) ext.open(wanted).catch(function (e) { $('fail').textContent = why(e); }); else offer(wanted); });
+
   function ask(x, e) {
-    put({ askTitle: info.preset ? t.key : t.address, askLead: info.preset ? t.preset : '' }); $('whereRow').hidden = $('deployRow').hidden = !!info.preset; $('fail').textContent = e ? why(e) : ''; if (x && x.address) $('address').value = x.address; if (x && x.code) $('address').value = plain(x.code); show('ask'); (info.preset || (e && (e.code === 404 || e.code === 401)) ? $('token') : $('address')).focus();
+    wanted = e && (e.code === 404 || e.code === 401) ? onGitHub(x) : ''; $('extBox').hidden = !ext || !wanted || (ext.mobile && ext.kind !== 'firefox'); if (ext) $('extGo').textContent = ext.here() ? t.extOpen : t.extTitle;
+    put({ askTitle: info.preset ? t.key : t.address, askLead: info.preset ? t.preset : '' }); $('whereRow').hidden = $('deployRow').hidden = !!info.preset; $('fail').textContent = e ? why(e) : ''; if (x && x.address) $('address').value = x.address; if (x && x.code) $('address').value = plain(x.code); show('ask'); (!$('extBox').hidden ? $('extGo') : info.preset || (e && (e.code === 404 || e.code === 401)) ? $('token') : $('address')).focus();
   }
   $('goAsk').addEventListener('click', function () { ask(); });
   $('goLocal').addEventListener('click', function () { $('goLocal').disabled = true; host.pick().then(function (d) { if (d.path) return add({ local: d.path }); }).catch(function (e) { $('localText').textContent = why(e); }).then(function () { $('goLocal').disabled = false; }); });
@@ -182,14 +203,28 @@
 
   /* ---------- accounts and their repositories ---------- */
   var seen = { accounts: [] }, repos = [], shown = null, turn = 0;
-  function sign() { $('systemBox').hidden = !host.host; $('signFail').textContent = ''; show('sign'); }
+  function sign() { turnIn++; $('systemBox').hidden = !host.host; $('githubBox').hidden = !host.github; $('signFail').textContent = ''; show('sign'); }
   function signed(x) { $('signFail').textContent = ''; $('system').disabled = $('signGo').disabled = true; return host.accounts(x).then(function (a) { seen = a; $('accountToken').value = ''; mine(); }).catch(function (e) { show('sign'); $('systemBox').hidden = !host.host; $('signFail').textContent = why(e); }).then(function () { $('system').disabled = $('signGo').disabled = false; }); }
   $('goMine').addEventListener('click', function () { if (seen.accounts.length) return mine(); if ((seen.found || []).length) { show('wait'); put({ waitTitle: t.mine, waitText: '' }); return signed({ system: true }); } sign(); });
   $('system').addEventListener('click', function () { signed({ system: true }); }); $('signForm').addEventListener('submit', function (e) { e.preventDefault(); signed({ token: $('accountToken').value }); }); $('signMore').addEventListener('click', sign);
+  /* Signing in with GitHub, only to read: the GitHub App shows a short code, and it is written in github.com */
+  var turnIn = 0;
+  $('githubGo').addEventListener('click', function () {
+    if (!host.github.can()) { if (ext) return offer(''); $('signFail').textContent = t.githubNo; return; }
+    var now = ++turnIn, going = function () { return now === turnIn && !$('device').hidden; }; show('device'); put({ deviceCode: '…', deviceState: '' }); $('deviceGo').disabled = true;
+    host.github.start().then(function (d) {
+      if (!going()) return; put({ deviceCode: d.user_code, deviceState: t.deviceWait }); $('deviceGo').disabled = false;
+      $('deviceGo').onclick = function () { if (navigator.clipboard) navigator.clipboard.writeText(d.user_code).catch(function () { /* it is typed by hand */ }); host.browse('https://github.com/login/device'); };
+      return host.github.wait(d, going).then(function (k) { return host.accounts({ token: k }); }).then(function (a) { seen = a; mine(); });
+    }).catch(function (e) { if (e.code === -3 || !going()) return; $('deviceGo').disabled = true; put({ deviceCode: '', deviceState: e.code === -2 ? t.deviceEnd + (e.message ? ' (' + e.message + ')' : '') : why(e) }); });
+  });
+  $('choose').addEventListener('click', function () { host.browse(host.github.choose); chose = true; });
+  var chose = false; window.addEventListener('focus', function () { if (chose && !$('repos').hidden) { chose = false; find(); } });
   $('signOut').addEventListener('click', function () { host.accounts({ forget: $('account').value }).then(function (a) { seen = a; cards(); }); });
   function mine() { options($('account'), seen.accounts.map(function (a) { return [a.login, a.login]; }), seen.accounts.length && seen.accounts[0].login); $('account').hidden = $('signOut').hidden = !seen.accounts.length; $('everywhere').checked = !seen.accounts.length; show('repos'); return find(); }
   function when(s) { try { return new Date(s).toLocaleDateString(document.documentElement.lang); } catch (e) { return ''; } }
   function find() {
+    $('chooseBox').hidden = !host.github || !seen.accounts.some(function (a) { return a.app && a.login === $('account').value; });
     var now = ++turn, wide = $('everywhere').checked, q = $('search').value.trim(); $('reposState').textContent = wide && !q ? t.typeName : t.waitText; $('repoList').replaceChildren(); if (wide && !q) return;
     return host.repos(wide ? { account: $('account').value, all: '1', q: q } : { account: $('account').value }).then(function (d) { if (now !== turn) return; repos = d.repos || []; draw(); }).catch(function (e) { if (now === turn) $('reposState').textContent = why(e); });
   }
@@ -303,6 +338,7 @@
   words();
   host.prefs().then(function (d) { about = d; if (d.version) { words(); since(); } if (d.prefs && (d.prefs.skin || d.prefs.view || d.prefs.lang || d.prefs.mode || d.prefs.browser || d.prefs.hide || d.prefs.auto || d.prefs.source || d.prefs.pad || d.prefs.keys || d.prefs.padStyle || d.prefs.padSpeed || d.prefs.nocheck)) { prefs = d.prefs; LOOK.put(prefs); } words(); if (!$('prefs').hidden) preferences(); }).catch(function () { /* those of this browser */ }).then(host.apps).then(function (d) {
     list = d.apps; info = d; var last = 0; try { last = +localStorage.getItem('checked') || 0; } catch (e) { /* private window */ } if (Date.now() - last > 864e5 && !prefs.nocheck) setTimeout(function () { news(false); }, 1200);
+    var left = ext && ext.here() ? ext.later() : ''; if (left) { show('wait'); put({ waitTitle: t.wait, waitText: '' }); return ext.open(left).catch(cards); }   // the extension has just been installed
     if (elsewhere() && !linked()) return cards();
     var known = id && list.some(function (a) { return a.id === id; });
     if (linked() && !known && navigator.standalone && id) return add({ code: linked() });   // the first time from an icon of the home screen of an iPhone

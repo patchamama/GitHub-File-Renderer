@@ -40,6 +40,7 @@ Scan a QR code, and it opens with its own name and icon. After the first time it
 | | |
 |---|---|
 | 🌐 **Any browser** | [Open the web app](https://patchamama.github.io/GitHub-File-Renderer/app/) and choose *Install* |
+| 🧩 **Extension** | For Chrome, Edge, Brave and Firefox: opens private repositories with the session you have in GitHub. [How to add it](extension/README.md), or *Add to the browser* in the web app |
 | 🪟 **Windows** | [`x64`](https://github.com/patchamama/GitHub-File-Renderer/releases/latest/download/apps-windows-amd64.zip) · [`ARM`](https://github.com/patchamama/GitHub-File-Renderer/releases/latest/download/apps-windows-arm64.zip) |
 | 🍎 **macOS** | [`Apple chip`](https://github.com/patchamama/GitHub-File-Renderer/releases/latest/download/apps-macos-arm64.zip) · [`Intel`](https://github.com/patchamama/GitHub-File-Renderer/releases/latest/download/apps-macos-amd64.zip) |
 | 🐧 **Linux** | [`x64`](https://github.com/patchamama/GitHub-File-Renderer/releases/latest/download/apps-linux-amd64.tar.gz) · [`ARM`](https://github.com/patchamama/GitHub-File-Renderer/releases/latest/download/apps-linux-arm64.tar.gz) |
@@ -55,6 +56,7 @@ The programs have no paid certificate. The first time, on Windows choose *More i
 | A repository of yours | *My repositories*, then the page |
 | Something you were given | *Scan a QR code*, with the camera or from a picture |
 | Any repository | *Address and key*. The key is only for private ones |
+| A private repository, without a key | *Address and key*, only with its address: the web app proposes the [extension](extension/README.md) and, once it is there, goes on by itself |
 | A website that is already published | *Address and key*, with its `https://` address. It is shown from there, so it needs the internet unless it works offline by itself |
 | A page of your computer | *A page of this computer*, or drop the file on the program |
 
@@ -212,6 +214,7 @@ bash desktop/scripts/release.sh 2.1.0      # its files, in desktop/release/
 | `src/` | Quick viewer: React, TypeScript, Vite, Tailwind |
 | `public/app/` | Web app: service worker, IndexedDB, no libraries but the QR and Markdown readers |
 | `desktop/` | Program for computers and app maker: Go, standard library only. `desktop/web/` is the page all of them share |
+| `extension/` | Extension for browsers: `python extension/build.py` puts its files in `public/extension/` |
 | `mobile/` | Android (Java) and iOS (Swift) windows for the web app |
 | `examples/` | The examples above |
 

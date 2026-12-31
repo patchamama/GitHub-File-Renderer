@@ -22,6 +22,7 @@
       <li id="mineWay"><button type="button" id="goMine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2Zm0 14a2 2 0 0 1 2-2h12M9 8h6"/></svg><b id="mineLabel"></b><small id="mineText"></small></button></li>
       <li><button type="button" id="goScan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4m6 0h4a1 1 0 0 1 1 1v4m0 6v4a1 1 0 0 1-1 1h-4m-6 0H5a1 1 0 0 1-1-1v-4M8 8h3v3H8zm5 5h3v3h-3zm0-5h3M8 16h2"/></svg><b id="scanLabel"></b><small id="scanText"></small></button></li>
       <li><button type="button" id="goAsk"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="4"/><path d="m11 11 8-8m-3 3 3 3"/></svg><b id="askLabel"></b><small id="askText"></small></button></li>
+      <li id="extWay" hidden><button type="button" id="goExt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4a2 2 0 0 1 4 0v2h4a1 1 0 0 1 1 1v4h1a2 2 0 0 1 0 4h-1v4a1 1 0 0 1-1 1h-4v-1a2 2 0 0 0-4 0v1H5a1 1 0 0 1-1-1v-4h1a2 2 0 0 0 0-4H4V7a1 1 0 0 1 1-1h4Z"/></svg><b id="extLabel"></b><small id="extText"></small></button></li>
       <li id="localWay"><button type="button" id="goLocal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/></svg><b id="localLabel"></b><small id="localText"></small></button></li>
     </ul>
     <p class="center"><button id="recsGo" type="button"></button></p>
@@ -39,6 +40,7 @@
   <form id="ask" class="sheet" hidden>
     <h1 id="askTitle"></h1><p id="askLead"></p>
     <label id="whereRow"><span id="whereLabel"></span><input id="address" autocomplete="off" spellcheck="false" inputmode="url" placeholder="owner/name"><small id="whereHelp"></small></label>
+    <div id="extBox" class="offer" hidden><p id="extAsk"></p><button class="go" id="extGo" type="button"></button></div>
     <label><span id="keyLabel"></span><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"><small id="keyHelp"></small></label>
     <p><button class="plain" id="makeOne" type="button"></button></p>
     <label class="check" id="deployRow"><input id="deploy" type="checkbox"><span><span id="deployLabel"></span><small id="deployText"></small></span></label>
@@ -48,14 +50,18 @@
   <section id="sign" class="sheet" hidden>
     <h1 id="signTitle"></h1>
     <div id="systemBox"><button class="go" id="system" type="button"></button><p id="systemText"></p></div>
+    <div id="githubBox" hidden><button class="go" id="githubGo" type="button"></button><p id="githubText"></p></div>
     <form id="signForm"><h2 id="withKey"></h2><label><span id="accountKey"></span><input id="accountToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label><p><button class="plain" id="makeAll" type="button"></button></p><button class="go" id="signGo"></button></form>
     <p id="signFail" class="bad" role="alert"></p>
     <button class="plain back" type="button"></button>
   </section>
+  <section id="device" class="sheet" hidden><h1 id="deviceTitle"></h1><p id="deviceText"></p><p id="deviceCode" class="code"></p><button class="go" id="deviceGo" type="button"></button><p id="deviceState" role="status"></p><button class="plain back" type="button"></button></section>
+  <section id="ext" class="sheet" hidden><h1 id="extTitle"></h1><p id="extLead"></p><p><button class="go" id="extGet" type="button"></button></p><ol id="extSteps"></ol><p id="extNote"></p><button class="plain back" type="button"></button></section>
   <section id="repos" hidden>
     <button class="plain back" type="button"></button>
     <div class="row"><h1 id="reposTitle"></h1><span class="space"></span><select id="account"></select><button class="plain" id="signMore" type="button">+</button><button class="plain" id="signOut" type="button"></button></div>
     <div class="row"><input id="search" type="search" autocomplete="off" spellcheck="false"><label class="check"><input id="everywhere" type="checkbox"><span id="allLabel"></span></label></div>
+    <p id="chooseBox" hidden><button class="plain" id="choose" type="button"></button></p>
     <p id="reposState" role="status"></p><ul id="repoList" class="list"></ul>
   </section>
   <section id="tree" hidden>

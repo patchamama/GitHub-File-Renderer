@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# extension
+extension/dist
+extension/tests/*.tmp
+__pycache__

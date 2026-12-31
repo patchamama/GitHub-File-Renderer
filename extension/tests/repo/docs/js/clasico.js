@@ -1,0 +1,1 @@
+window.clasico = window.deFuera; 

@@ -49,7 +49,7 @@
     forget: function (id) { return app(id).then(function (a) { return a.forget(); }); },
     offline: function (id) { return app(id).then(function (a) { return a.groups(); }); },
     keep: function (id, ids, tick) { return app(id).then(function (a) { return a.keep(ids, tick).then(function () { return ids ? a.drop() : null; }); }); },
-    accounts: function (x) { return (x ? x.forget ? Core.signOut(x.forget) : Core.sign(x.token) : Promise.resolve()).then(Core.accounts).then(function (l) { return { accounts: l.map(function (a) { return { login: a.login }; }) }; }); },
+    accounts: function (x) { return (x ? x.forget ? Core.signOut(x.forget) : Core.sign(x.token) : Promise.resolve()).then(Core.accounts).then(function (l) { return { accounts: l.map(function (a) { return { login: a.login, app: !!a.client }; }) }; }); },
     repos: function (q) { return Core.repos(q).then(function (l) { return { repos: l }; }); }, tree: Core.tree,
     prefs: function (p) { return (p ? Core.memo('auto', !!p.auto && !p.nocheck) : Promise.resolve()).then(function () { return ready; }).then(function () { return version('all'); }).then(function (v) { return { version: v.version, date: v.date }; }); },
     browse: function (url) { window.open(url, '_blank', 'noopener'); return Promise.resolve(); },
@@ -72,6 +72,38 @@
         window.AppConnection.leave(link(to, url));
       } };
   })();
+  /** The extension of the browser reads with the session that is open in github.com, so private repositories need no key. puente.js, its
+      part in this page, leaves its version in <html data-ghv> and answers */
+  window.AppConnection.extension = (function () {
+    var ua = navigator.userAgent, mobile = /iPhone|iPad|iPod|Android|Mobile/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), n = 0, open = {}, KEY = 'extension-pending';
+    var kind = phone ? '' : /Firefox\//.test(ua) ? 'firefox' : !mobile && /Chrome\//.test(ua) ? 'chrome' : '';
+    function here() { return document.documentElement.dataset.ghv || ''; }
+    document.addEventListener('ghv-answer', function (e) { var d; try { d = JSON.parse(e.detail); } catch (x) { return; } if (open[d.n]) { open[d.n](d.r || {}); delete open[d.n]; } });
+    function ask(m) { return new Promise(function (ok, no) { m.n = ++n; open[m.n] = ok; setTimeout(function () { if (open[m.n]) { delete open[m.n]; no(Core.wrong(0)); } }, 30000); document.dispatchEvent(new CustomEvent('ghv-ask', { detail: JSON.stringify(m) })); }); }
+    var before = Core.way.ask; Core.way.ask = function (path, fields) { return here() ? ask({ op: 'login', path: path, with: fields }).then(function (r) { if (r.error === 'network') throw Core.wrong(0); return r; }) : before(path, fields); };
+    return { kind: kind, mobile: mobile, here: here, browser: /Edg\//.test(ua) ? 'edge' : navigator.brave ? 'brave' : 'chrome',
+      open: function (url) { return ask({ op: 'open', url: url || '' }).then(function (r) { if (r.error) throw Core.wrong(400); return new Promise(function () { /* the tab goes there */ }); }); },
+      about: function () { return fetch('../extension/version.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw Core.wrong(r.status); return r.json(); }); }, files: new URL('../extension/', HOME).href,
+      /** What was to be opened, for when the extension is there: the page is loaded again by it */
+      later: function (url) { try { if (url === undefined) { var d = JSON.parse(localStorage.getItem(KEY)); localStorage.removeItem(KEY); return d && Date.now() - d.at < 36e5 ? d.url : ''; } localStorage.setItem(KEY, JSON.stringify({ url: url, at: Date.now() })); } catch (e) { /* private window */ } return ''; } };
+  })();
+  /** Signing in with GitHub, as apps do: GitHub shows what is asked for and the person writes a short code there */
+  window.AppConnection.github = !Core.github.client ? null : {
+    can: function () { return !!(Core.github.relay || window.AppConnection.extension.here()); },
+    choose: 'https://github.com/apps/' + Core.github.slug + '/installations/new',
+    start: function () { return Core.way.ask('device/code', { client_id: Core.github.client, scope: 'offline_access' }).then(function (d) { if (!d.device_code) throw Core.wrong(-2, d.error_description || d.error); return d; }); },
+    wait: function (d, going) {
+      var pause = (d.interval || 5) * 1000, end = Date.now() + d.expires_in * 1000;
+      return new Promise(function (ok) { setTimeout(ok, pause); }).then(function again() {
+        if (!going()) throw Core.wrong(-3); if (Date.now() > end) throw Core.wrong(-2, 'expired_token');
+        return Core.way.ask('oauth/access_token', { client_id: Core.github.client, device_code: d.device_code, grant_type: 'urn:ietf:params:oauth:grant-type:device_code' }).catch(function (e) { if (e.code === 0) return { error: 'authorization_pending' }; throw e; }).then(function (r) {
+          if (!going()) throw Core.wrong(-3); if (r.access_token) return r;
+          if (r.error === 'slow_down') pause = Math.max(pause + 5000, (r.interval || 0) * 1000); else if (r.error !== 'authorization_pending') throw Core.wrong(-2, r.error);
+          return new Promise(function (ok) { setTimeout(ok, pause); }).then(again);
+        });
+      });
+    }
+  };
   window.AppConnection.leave = function (url) { location.href = url; };
   /** The pages of the app are renewed here. The Android program around them seldom changes, and is fetched from its page */
   window.AppConnection.update = function (go) {

@@ -7,6 +7,9 @@
   'use strict';
   var API = 'https://api.github.com', RAW = 'https://raw.githubusercontent.com', FRESH = 120000, PREFIX = 'app1.', MOST = 4000, BYTES = 600 * 1048576;
   var KIND = { html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', ico: 'image/x-icon', wasm: 'application/wasm', mp3: 'audio/mpeg', ogg: 'audio/ogg', aac: 'audio/aac', m4a: 'audio/mp4', wav: 'audio/wav', mp4: 'video/mp4', webm: 'video/webm', pdf: 'application/pdf', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', md: 'text/markdown; charset=utf-8', txt: 'text/plain; charset=utf-8', webmanifest: 'application/manifest+json' };
+  /* Signing in with GitHub: the public number and the name of the GitHub App (Contents, Metadata and Pages, read-only), and the address of
+     extension/relay.js for browsers without the extension. Without a number it is not offered */
+  var GITHUB = { client: '', slug: '', relay: '' };
   function wrong(code, text) { var e = new Error(text || String(code)); e.code = code; return e; }
 
   /* ---------- memory: one small table ---------- */
@@ -125,8 +128,28 @@
     }).then(function () { if (root.navigator.storage && root.navigator.storage.persist) root.navigator.storage.persist().catch(function () { /* the browser decides */ }); return c; });
   }
   /* ---------- accounts: whose repositories the person looks at ---------- */
-  function accounts() { return get('accounts').then(function (l) { return l || []; }); }
-  function sign(token) { var c = { token: String(token).trim() }; return ask(c, API + '/user', 'application/vnd.github+json').then(function (r) { return r.json(); }).then(function (u) { return accounts().then(function (l) { l = l.filter(function (a) { return a.login !== u.login; }); l.push({ login: u.login, token: c.token }); return set('accounts', l); }); }); }
+  /** What github.com does not let a page read: the steps of signing in. The extension does it (host.js puts it here), or the relay */
+  var way = { ask: function (path, fields) {
+    if (!GITHUB.relay) return Promise.reject(wrong(0));
+    return fetch(GITHUB.relay + '/login/' + path, { method: 'POST', credentials: 'omit', headers: { Accept: 'application/json' }, body: new URLSearchParams(fields) }).catch(function () { throw wrong(0); }).then(function (r) { return r.json(); });
+  } };
+  function kept() { return get('accounts').then(function (l) { return l || []; }); }
+  function due(a) { return a.refresh && a.until - Date.now() < 36e5; }
+  /** The keys of the GitHub App last eight hours and are renewed with another, good for one use: the pages and the worker take turns */
+  function accounts() {
+    return kept().then(function (l) {
+      if (!l.some(due) || !root.navigator.locks) return l;
+      return root.navigator.locks.request('accounts', function () {
+        return kept().then(function (l) {
+          return l.reduce(function (p, a) { return p.then(function () {
+            return !due(a) ? null : way.ask('oauth/access_token', { client_id: a.client, grant_type: 'refresh_token', refresh_token: a.refresh }).then(function (d) { if (d.access_token) take(a, d); else if (d.error === 'bad_refresh_token') delete a.refresh; });
+          }).catch(function () { /* no way to ask now: the one there is goes on until it ends */ }); }, Promise.resolve()).then(function () { return set('accounts', l); }).then(function () { return l; });
+        });
+      });
+    });
+  }
+  function take(a, d) { a.token = d.access_token; a.client = a.client || GITHUB.client; if (d.refresh_token) { a.refresh = d.refresh_token; a.until = Date.now() + d.expires_in * 1000; } return a; }
+  function sign(token) { var c = token.access_token ? take({}, token) : { token: String(token).trim() }; return ask(c, API + '/user', 'application/vnd.github+json').then(function (r) { return r.json(); }).then(function (u) { return accounts().then(function (l) { l = l.filter(function (a) { return a.login !== u.login; }); l.push(Object.assign(c, { login: u.login })); return set('accounts', l); }); }); }
   function signOut(login) { return accounts().then(function (l) { return set('accounts', l.filter(function (a) { return a.login !== login; })); }); }
   function as(login, url) { return accounts().then(function (l) { return ask(l.filter(function (a) { return a.login === login; })[0] || {}, API + url, 'application/vnd.github+json'); }).then(function (r) { return r.json(); }); }
   /** What a website may read of an account: only the folder it was lent. frame.html asks for it, and the key stays here */
@@ -137,7 +160,17 @@
       return ask(a, API + '/repos/' + repo + '/contents/' + escape(p.slice(2).concat(path || []).join('/')), list ? 'application/vnd.github+json' : 'application/vnd.github.raw+json');
     }).then(function (r) { return !list ? r : r.json().then(function (d) { return new Response(JSON.stringify({ repo: repo, files: d.map(function (e) { return { path: e.name, dir: e.type === 'dir', size: e.size }; }) })); }); });
   }
+  /** What a person let the GitHub App read is said by its installations */
+  function granted(login) {
+    return as(login, '/user/installations?per_page=100').then(function (d) {
+      return Promise.all(d.installations.map(function (i) { return (function next(n, all) { return as(login, '/user/installations/' + i.id + '/repositories?per_page=100&page=' + n).then(function (r) { all = all.concat(r.repositories); return r.repositories.length === 100 && n < 10 ? next(n + 1, all) : all; }); })(1, []); }));
+    }).then(function (l) { return [].concat.apply([], l).sort(function (a, b) { return String(b.pushed_at).localeCompare(String(a.pushed_at)); }); });
+  }
   function repos(q) {
+    if (!q.all) return kept().then(function (l) { return l.some(function (a) { return a.login === q.account && a.client; }) ? granted(q.account) : listed(q); });
+    return listed(q);
+  }
+  function listed(q) {
     if (q.all) return (/^[\w-]+\/[\w.-]+$/.test(q.q) ? as(q.account, '/repos/' + q.q).then(function (r) { return [r]; }) : Promise.reject()).catch(function () { return as(q.account, '/search/repositories?per_page=50&q=' + encodeURIComponent(q.q.replace('/', ' ') + ' in:name')).then(function (d) { return d.items; }); });
     var all = []; return (function next(n) { return as(q.account, '/user/repos?per_page=100&sort=pushed&page=' + n).then(function (l) { all = all.concat(l); return l.length === 100 && n < 10 ? next(n + 1) : all; }); })(1);
   }
@@ -145,7 +178,12 @@
     return as(q.account, '/repos/' + q.repo).then(function (r) { return as(q.account, '/repos/' + r.full_name + '/git/trees/' + encodeURIComponent(r.default_branch) + '?recursive=1').catch(function (e) { if (e.code === 409) return { tree: [] }; throw e; }).then(function (t) { return { repo: r, short: t.truncated, files: t.tree.filter(function (e) { return e.type === 'blob' && /\.(html?|md|markdown)$/i.test(e.path); }).slice(0, 5000).map(function (e) { return e.path; }) }; }); });
   }
   var live = {};
-  function app(id) { return apps().then(function (l) { var c = l.filter(function (x) { return x.id === id; })[0]; if (!c) return null; if (!live[id] || live[id].conn.token !== c.token) live[id] = App(c); return live[id]; }); }
+  /** An app opened with an account that renews its key goes on with the newest one */
+  function renewed(c, l) {
+    if (!c || !c.account || !/^ghu_/.test(c.token)) return Promise.resolve(c);
+    return accounts().then(function (k) { var a = k.filter(function (x) { return x.login === c.account; })[0]; if (!a || a.token === c.token) return c; c.token = a.token; return set('apps', l).then(function () { return c; }); });
+  }
+  function app(id) { return apps().then(function (l) { return renewed(l.filter(function (x) { return x.id === id; })[0], l); }).then(function (c) { if (!c) return null; if (!live[id] || live[id].conn.token !== c.token) live[id] = App(c); return live[id]; }); }
 
   function App(c) {
   var packs = null, seen = { at: 0, sha: '' }, FILES = 'files-' + c.id, PACKS = 'packs-' + c.id, WANT = 'want-' + c.id;
@@ -263,5 +301,5 @@
   function step() { var n = 0; return running || keep(null, function () { n++; }, function () { return n >= 2; }); }
   return { conn: c, file: file, groups: groups, keep: keep, drop: drop, step: step, forget: forget };
   }
-  root.Core = { memo: function (k, v) { return v === undefined ? get(k) : set(k, v); }, accounts: accounts, sign: sign, signOut: signOut, lend: lend, repos: repos, tree: look, open: open, twin: twin, apps: apps, app: app, encode: encode, decode: decode, address: address, kind: kind, wrong: wrong };
+  root.Core = { github: GITHUB, way: way, memo: function (k, v) { return v === undefined ? get(k) : set(k, v); }, accounts: accounts, sign: sign, signOut: signOut, lend: lend, repos: repos, tree: look, open: open, twin: twin, apps: apps, app: app, encode: encode, decode: decode, address: address, kind: kind, wrong: wrong };
 })(self);
