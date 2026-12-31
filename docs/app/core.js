@@ -88,9 +88,16 @@
     var places = /\.(md|markdown)$/i.test(p) ? [] : [p, p.replace(/^(docs|dist|public)(\/|$)/, '')].filter(function (x, i, l) { return l.indexOf(x) === i; });
     return places.reduce(function (q, x) { return q.catch(function (e) { if (e.code === 0) throw e; var u = base + escape(x) + (x && !/\.[A-Za-z0-9]+$/.test(x) ? '/' : ''); return fetch(u, { credentials: 'omit' }).catch(function () { throw wrong(0); }).then(function (r) { if (!r.ok) throw wrong(501); return u; }); }); }, Promise.reject(wrong(501)));
   }
-  /** What everybody can see needs no key: one that is wrong or has expired is left out */
+  /** What everybody can see needs no key: one that is wrong or has expired is left out. What is not found without a key may be
+      private: then the accounts of this device are tried, first the one of its owner */
   function open(what) {
-    return begin(what).catch(function (e) { if (e.code !== 401 || !what.token || what.code) throw e; return begin(Object.assign({}, what, { token: '' })).catch(function () { throw e; }); });
+    return begin(what).catch(function (e) { if (e.code !== 404 || what.token || what.account) throw e; return signed(what, e); }).catch(function (e) { if (e.code !== 401 || !what.token || what.code) throw e; return begin(Object.assign({}, what, { token: '' })).catch(function () { throw e; }); });
+  }
+  function signed(what, e) {
+    var word = String(what.code || '').trim(), c = /^app1\./.test(word) ? decode(word) : address(what.address || word), owner = c.repo.split('/')[0].toLowerCase(); if (c.token || c.site) throw e;
+    return accounts().then(function (l) {
+      return l.map(function (a) { return a.login; }).sort(function (a, b) { return (b.toLowerCase() === owner) - (a.toLowerCase() === owner); }).reduce(function (p, login) { return p.catch(function () { return begin(Object.assign({}, what, { account: login })); }); }, Promise.reject(e));
+    }).catch(function () { throw e; });
   }
   function begin(what) {
     var c; return Promise.resolve().then(function () {

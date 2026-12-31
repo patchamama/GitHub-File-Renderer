@@ -291,7 +291,13 @@
   });
 
   /* ---------- the beginning ---------- */
-  function linked() { var w = bare(location.href); return /^app1\./.test(w) ? w : ''; }   // never opened by itself: the person decides
+  function linked() { var w = bare(location.href); return /^app1\./.test(w) ? w : ''; }   // never opened by itself: the person decides, unless it is a repository of an account signed in here
+  /** The account of this device that owns the repository of a code without a key, or '' */
+  function mineIs(w) {
+    var c; try { c = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(w.slice(5).replace(/-/g, '+').replace(/_/g, '/')), function (x) { return x.charCodeAt(0); }))); } catch (e) { return Promise.resolve(''); }
+    if (c.site || c.token || !c.repo) return Promise.resolve('');
+    return host.accounts().then(function (a) { return a.accounts.map(function (x) { return x.login; }).filter(function (l) { return l.toLowerCase() === String(c.repo).split('/')[0].toLowerCase(); })[0] || ''; }).catch(function () { return ''; });
+  }
   window.addEventListener('hashchange', function () { if (linked()) location.reload(); });
   window.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'n') { e.preventDefault(); cards(); } });
   words();
@@ -300,7 +306,7 @@
     if (elsewhere() && !linked()) return cards();
     var known = id && list.some(function (a) { return a.id === id; });
     if (linked() && !known && navigator.standalone && id) return add({ code: linked() });   // the first time from an icon of the home screen of an iPhone
-    if (linked() && !known) { var w = linked(); history.replaceState(null, '', location.pathname); show('scanner'); $('code').value = w; $('codeGo').focus(); return; }
+    if (linked() && !known) { var w = linked(); history.replaceState(null, '', location.pathname); return mineIs(w).then(function (login) { if (login) return add({ code: w, account: login, own: true }); show('scanner'); $('code').value = w; $('codeGo').focus(); }); }
     if (known) return look();
     if (query.has('all')) return cards();
     if (d.single && !list.length) return add({ single: true });
